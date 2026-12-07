@@ -1,6 +1,6 @@
 # Try the demo
 
-The app with invented data only: no login, no keys, no Telegram. During the hackathon it was behind the QR code in the slides. That address was temporary, so run the demo on your own computer.
+The app with invented data only: no login, no keys, no Telegram. During the hackathon it had a temporary public address. Now you can run it on your own computer.
 
 You need [Node](https://nodejs.org) 22.9 or later. Download this repository, open a terminal in its folder, and run:
 
