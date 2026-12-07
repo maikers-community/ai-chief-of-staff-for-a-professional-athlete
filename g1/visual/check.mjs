@@ -30,6 +30,7 @@ const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const LIVE = process.argv.includes('--live'), UPDATE = process.argv.includes('--update');
 const OUT = here(LIVE ? './out-live' : './out'), BASE = here('./baseline');
 const NOW = new Date('2026-12-07T11:10:00Z'); // 12:10 in Berlin, the time in the design
+const MEANT = { '.section marginTop': '56px' }; // where the app differs from the design on purpose
 const CHANGED = 0.001; // share of pixels that may differ
 if (!LIVE) mock.timers.enable({ apis: ['Date'], now: NOW });
 fs.rmSync(OUT, { recursive: true, force: true });
@@ -104,6 +105,7 @@ function screensOf(name, store) {
   const drawers = all.slice(0, 3).map((d, i) => [`today-drawer-${i + 1}`, '/', opener(`m-${d.key}`)]);
   const settled = Object.values(store.data.cal.events).filter((e) => e.sources.length && e.end > new Date().toISOString() && e.status !== 'cancelled' && !Object.values(store.data.actions).some((a) => a.eventId === e.id && a.status === 'pending') && weekOf(store).days.some((d) => d.day === weekOf(store).open && d.events.some((x) => x.id === e.id)));
   for (const e of settled.slice(0, 1)) drawers.push(['calendar-settled-meeting', '/calendar', async (page) => { await page.locator('.day-list:visible button.row', { hasText: e.title }).last().click(); await page.locator('.drawer:popover-open').waitFor(); }]);
+  if (['overlap', 'hard'].includes(name)) list.push(['calendar-views', '/calendar', async (page) => { await page.locator('[popovertarget=views]').click(); await page.locator('.views').waitFor(); }]);
   if (name === 'blank') list.push(['mail-without-text', '/mail/n1']);
   const own = weekOf(store).days.find((d) => d.day === weekOf(store).open).events.map((x) => store.data.cal.events[x.id]).find((e) => e.edit && e.end > new Date().toISOString() && briefStatus(store, e) === null);
   if (own) drawers.push(['calendar-change-training', '/calendar', opener(`event-${own.id}`)]);
@@ -155,6 +157,15 @@ async function still(page) {
 
 // A drawer must also close: with its button, and with Esc.
 async function closes(page, name) {
+  const menu = page.locator('.views:popover-open');
+  if (await menu.count()) { // tapping the tab again, and tapping beside it
+    await page.locator('[popovertarget=views]').click();
+    if (await menu.count()) fail(name, 'The tab does not close its menu');
+    await page.locator('[popovertarget=views]').click();
+    await page.mouse.click(8, 8);
+    if (await menu.count()) fail(name, 'Tapping beside the menu does not close it');
+    return;
+  }
   const open = page.locator('.drawer:popover-open');
   const id = await open.getAttribute('id');
   await open.locator('.drawer-close').click();
@@ -234,7 +245,8 @@ async function walk() {
     });
     await step('Year, month, day, and back again', async () => {
       await page.goto(`${base}/calendar`);
-      await page.getByRole('link', { name: 'Year' }).click();
+      await page.getByRole('button', { name: /Change view/ }).click();
+      await page.getByRole('link', { name: 'Year', exact: true }).click();
       await page.locator('a.mini').nth(1).click();
       await page.locator('h1', { hasText: 'January 2027' }).waitFor();
       await page.getByRole('link', { name: '13 January' }).click();
@@ -325,7 +337,7 @@ try {
           const design = await other.evaluate(styles, `[data-theme="${colorScheme}"] `);
           await other.screenshot({ path: path.join(OUT, `design-${file}-${view}.png`), clip: { x: colorScheme === 'dark' ? 430 : 0, y: 0, width: 390, height: 844 } }).catch(() => {});
           await other.close();
-          for (const [cls, want] of Object.entries(design)) for (const [prop, v] of Object.entries(want)) if (app[cls] && app[cls][prop] !== v) fail(now, `${file} ${cls}: ${prop} is ${app[cls][prop]}, in the design ${v}`);
+          for (const [cls, want] of Object.entries(design)) for (const [prop, v] of Object.entries(want)) if (app[cls] && app[cls][prop] !== v && app[cls][prop] !== MEANT[`${cls} ${prop}`]) fail(now, `${file} ${cls}: ${prop} is ${app[cls][prop]}, in the design ${v}`);
         }
       }
       await context.close();

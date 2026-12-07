@@ -154,3 +154,6 @@ for (const link of document.querySelectorAll('[data-connect]')) link.addEventLis
 });
 // Back from the browser: show whether the account is connected.
 if (document.querySelector('#setup [data-connect]')) document.addEventListener('visibilitychange', () => { if (!document.hidden) location.reload(); });
+
+// Back from another view: the page returns as it was left, with the menu open.
+addEventListener('pageshow', (e) => { if (e.persisted) document.querySelector('#views:popover-open')?.hidePopover(); });

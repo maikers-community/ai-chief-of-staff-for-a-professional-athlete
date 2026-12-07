@@ -92,7 +92,7 @@ export function measure() {
 
 // How the parts of the design look, for comparing the app with the design's preview.
 export function styles(scope) {
-  const parts = ['.text-large', '.text-summary', '.fact', '.fact-clash', '.peek', '.peek-head', '.peek-hours', '.peek .block-training', '.peek .block-clash', '.section', '.section-head', '.rows', 'button.row', '.row-line', '.row-side', '.dayline', '.step-time', '.step-main', '.navbar', '.navbar a[aria-current]', '.navbar a:not([aria-current])', '.board', '.board-axis', '.day>label', '.agenda-title', '.period', '.count-head', '.count-main', '.text-count', '.count-what', '.head-action', '.segments', '.screen'];
+  const parts = ['.text-large', '.text-summary', '.fact', '.fact-clash', '.peek', '.peek-head', '.peek-hours', '.peek .block-training', '.peek .block-clash', '.section', '.section-head', '.rows', 'button.row', '.row-line', '.row-side', '.dayline', '.step-time', '.step-main', '.navbar', '.navbar a[aria-current]', '.navbar a:not([aria-current])', '.board', '.board-axis', '.day>label', '.agenda-title', '.period', '.count-head', '.count-main', '.text-count', '.count-what', '.head-action', '.navbar button', '.views', '.views a', '.screen'];
   const props = ['color', 'backgroundColor', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'borderTopWidth', 'borderTopColor', 'borderTopStyle', 'borderTopLeftRadius', 'paddingLeft', 'paddingTop', 'marginTop', 'display', 'gap'];
   const found = {};
   for (const p of parts) {

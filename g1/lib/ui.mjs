@@ -24,9 +24,12 @@ export function row({ icon, title, sub = '', side = '', cls = '', drawer, href }
 
 export const drawer = (id, title, sub, body) => `<div class="drawer screen" role="dialog" aria-label="${esc(title)}" popover id="${id}"><header class="drawer-head"><div><h2 class="text-heading">${esc(title)}</h2><p class="text-label soft">${esc(sub)}</p></div><button type="button" class="drawer-close" aria-label="Close" popovertarget="${id}" popovertargetaction="hide"><span>${ico('close')}</span></button></header>${body}</div>`;
 
-export function navbar(here, withAccounts, withMemory) {
+// On the Calendar page its tab opens a menu: views are [name, address, here]. They are links, so the back gesture works.
+export function navbar(here, withAccounts, withMemory, views) {
   const places = [['/', 'today', 'Today'], ['/calendar', 'calendar', 'Calendar'], ...(withAccounts ? [['/accounts', 'account', 'Accounts']] : []), ...(withMemory ? [['/memory', 'free', 'Learned']] : [])];
-  return `<nav class="navbar text-note" aria-label="Main">${places.map(([to, icon, name]) => `<a href="${to}"${to === here ? ' aria-current="page"' : ''}>${ico(icon)}${name}</a>`).join('')}</nav>`;
+  return `<nav class="navbar text-note" aria-label="Main">${places.map(([to, icon, name]) => (views && to === here
+    ? `<button type="button" class="text-note" aria-current="page" aria-label="${name}, ${views.find((v) => v[2])[0]}. Change view" popovertarget="views">${ico(icon)}<span class="tab-name">${name}${ico('open', 'icon-up')}</span></button>`
+    : `<a href="${to}"${to === here ? ' aria-current="page"' : ''}>${ico(icon)}${name}</a>`)).join('')}</nav>${views ? `<nav class="views text-body" aria-label="View" popover id="views">${views.map(([name, href, now]) => `<a href="${esc(href)}"${now ? ' aria-current="page"' : ''}>${name}</a>`).join('')}</nav>` : ''}`;
 }
 
 // steps: { time, icon, title, sub, state: 'past' | 'now', over, drawer }. Without an icon it is a free stretch.
@@ -89,7 +92,6 @@ export function peek({ day, words, blocks, over, drawer: id }) {
 }
 
 // ---- Calendar: week, month and year. Each has its own address, so arrows, days and months are links. ----
-export const segments = (views) => `<nav class="segments text-label" aria-label="View">${views.map(([name, href, here]) => `<a href="${esc(href)}"${here ? ' aria-current="page"' : ''}>${name}</a>`).join('')}</nav>`;
 const move = (href, name, cls) => (href ? `<a class="move" href="${esc(href)}" aria-label="${name}">${ico('open', cls)}</a>` : `<span class="move move-end">${ico('open', cls)}</span>`);
 export const period = (title, arrows) => `<header class="period"><h1 class="text-large">${esc(title)}</h1>${arrows ? `<span class="period-move">${move(arrows[0], 'Earlier', 'icon-back')}${move(arrows[1], 'Later', '')}</span>` : ''}</header>`;
 

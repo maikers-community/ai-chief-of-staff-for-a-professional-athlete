@@ -9,7 +9,7 @@ import { readable } from './mail.mjs';
 import { NO_LINK, canWrite, openIn } from './links.mjs';
 import { statusOf } from './status.mjs';
 import { ranked } from './triage.mjs';
-import { board, dayLine, drawer, hoursOf, ico, mini, month, notice, opens, peek, period, result, row, rows, section, segments, status } from './ui.mjs';
+import { board, dayLine, drawer, hoursOf, ico, mini, month, notice, opens, peek, period, result, row, rows, section, status } from './ui.mjs';
 
 const DAY = 86_400_000;
 const NUMBER = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
@@ -417,8 +417,8 @@ export function createScreens(store, { accounts }) {
     const at = real ? day : today();
     const view = ['month', 'year'].includes(query.get('view')) ? query.get('view') : 'week';
     const v = view === 'year' ? yearView() : view === 'month' ? monthView(csrf, at, drawers) : weekView(csrf, at, real && query.get('open') === '1', drawers);
-    const tabs = segments([['Week', address('week', v.at), view === 'week'], ['Month', address('month', v.at.slice(0, 7)), view === 'month'], ['Year', '/calendar?view=year', view === 'year']]);
-    return { body: `${tabs}${result(note)}${v.html}${extra}`, drawers: [...drawers.values()].join('') };
+    const views = [['Week', address('week', v.at), view === 'week'], ['Month', address('month', v.at.slice(0, 7)), view === 'month'], ['Year', '/calendar?view=year', view === 'year']];
+    return { body: `${result(note)}${v.html}${extra}`, drawers: [...drawers.values()].join(''), views };
   }
 
   // ---- All emails ----

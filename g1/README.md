@@ -67,7 +67,7 @@ Without `PUBLIC_URL` the bot shows the times and replies in the chat instead.
 | Screen | What it shows |
 |---|---|
 | Today | One sentence, the overlap, two more open matters, her day, and her countdowns. Details open in a drawer. |
-| Calendar | Week (Monday to Sunday), Month and Year. Each has its own address: `/calendar?view=month&at=2027-01`. Days that were not read are never shown as free. |
+| Calendar | Week (Monday to Sunday), Month and Year. On this page, the **Calendar** tab opens the menu to change between them. Each has its own address: `/calendar?view=month&at=2027-01`. Days that were not read are never shown as free. |
 | All emails | Everything, also for the manager. Import is at the bottom. |
 | Accounts | Connections and log out |
 

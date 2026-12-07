@@ -44,7 +44,7 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
     <a class="btn btn-main btn-wide text-strong" data-compose hidden></a><a class="btn btn-wide text-strong" data-original hidden>Original email on the web</a><p class="text-label soft" data-after>After sending, go back to Telegram.</p></div>`);
 
   const screens = createScreens(store, { accounts });
-  const show = (title, { body, drawers }, here) => html(title, (demo ? DEMO_NOTE : '') + body, drawers, here ? navbar(here, Boolean(accounts), demo) : '');
+  const show = (title, { body, drawers, views }, here) => html(title, (demo ? DEMO_NOTE : '') + body, drawers, here ? navbar(here, Boolean(accounts), demo, views) : '');
   const setup = createSetup(store, { accounts, startAccount, changed });
   const extra = (s, here) => show(s.title, s, here);
   const fold = (title, body, id = '') => demo ? '' : `<details class="fold section"${id && ` id="${id}"`}><summary class="text-strong">${title}</summary><div class="stack">${body}</div></details>`;
