@@ -34,7 +34,7 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
       : `<p class="text-body soft">${esc(loginHint())}</p><form method="post" action="/login/code"><button class="btn btn-main btn-wide text-strong">Send code</button></form>`}</div>`);
 
   // Opened by a button in Telegram. The script sends Telegram's signed data and goes on to the page.
-  const DESTINATION = /^\/(?:calendar|inbox|welcome|memory|accounts|ai|(?:invite|mail|brief)\/[0-9a-z]+(?:#draft)?)?$/;
+  const DESTINATION = /^\/(?:calendar|inbox|welcome|memory|accounts|ai|notifications|(?:invite|mail|brief)\/[0-9a-z]+(?:#draft)?)?$/;
   const appPage = (to) => page('Opening', `<div class="login" id="telegram" data-to="${esc(to)}"><h1 class="text-large">Opening…</h1><p class="text-body live" role="status"></p><p class="text-label"><a class="source-link" href="/login">Log in with a code</a></p></div>`);
 
   // Telegram cannot open other apps, but the phone's browser can. The email is in the address after the #,
@@ -72,7 +72,7 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
     const l = accounts.link();
     const linkBox = !l || list.find((a) => a.id === 'microsoft').active ? '' : section('Outlook calendar link', !l.ok ? say('OUTLOOK_ICS_URL in .env is not an Outlook link.', '') : `${l.error ? say(esc(l.error), '') : ''}<p class="text-label soft">${l.lastSync ? `Last read ${esc(fmtDay(l.lastSync))}, ${fmtTime(l.lastSync)}. Calendar only, no emails.` : google.active ? 'Not read yet.' : 'Connect Google first.'}</p>`);
     const body = `<header class="page-head"><h1 class="text-large">Accounts</h1></header>${result(note)}${list.map(box).join('')}${linkBox}
-      <div class="stack section"><p class="text-body">Data: on this computer, for testing.</p><p class="text-body">AI: ${esc(setup.aiNow())}</p><a class="btn btn-wide text-strong" href="/ai">Change AI</a><a class="btn btn-wide text-strong" href="/memory">What I have learned</a>${list.some((a) => a.active) ? `${post('/accounts/sync', 'Read now', csrf, { busy: 'Working…', main: true })}${google.active ? post('/accounts/training', 'Add sample training to Google', csrf, { busy: 'Working…' }) : ''}` : ''}
+      <div class="stack section"><p class="text-body">Data: on this computer, for testing.</p><p class="text-body">AI: ${esc(setup.aiNow())}</p><a class="btn btn-wide text-strong" href="/ai">Change AI</a><a class="btn btn-wide text-strong" href="/notifications">Notifications</a><a class="btn btn-wide text-strong" href="/memory">What I have learned</a>${list.some((a) => a.active) ? `${post('/accounts/sync', 'Read now', csrf, { busy: 'Working…', main: true })}${google.active ? post('/accounts/training', 'Add sample training to Google', csrf, { busy: 'Working…' }) : ''}` : ''}
       <form method="post" action="/logout"><input type="hidden" name="csrf" value="${csrf}"><button class="btn btn-quiet btn-wide text-strong">Log out</button></form></div>`;
     return show('Accounts', { body, drawers: '' }, '/accounts');
   }
@@ -136,6 +136,7 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
     if (connecting && !(req.method === 'GET' && /^\/connect\/(google|microsoft)(\/callback)?$/.test(p))) return send(403, page('Go back to Telegram', '<div class="login"><h1 class="text-large">Go back to Telegram</h1></div>'));
     if (req.method === 'GET') {
       if (p === '/memory') return send(200, extra(setup.memory(session.csrf), '/memory'));
+      if (accounts && p === '/notifications') return send(200, extra(setup.notifications(session.csrf, url.searchParams.has('saved') ? 'Saved.' : ''), '/accounts'));
       if (accounts && p === '/ai') return send(200, extra(setup.aiPage(session.csrf), '/accounts'));
       if (accounts && p === '/welcome') return setupOf(store).done ? go('/') : send(200, extra(setup.welcome(session.csrf)));
       if (p === '/') return send(200, home(session.csrf));
@@ -169,9 +170,9 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
     const form = new URLSearchParams((await read(req, 40_000)).toString());
     if (form.get('csrf') !== session.csrf) return send(403, 'Reload the page and try again');
     if (p === '/ticket') return accounts && ['google', 'microsoft'].includes(form.get('to')) ? send(200, `${publicUrl || `http://${req.headers.host}`}/enter?to=${form.get('to')}&ticket=${auth.ticket()}`, { 'content-type': 'text/plain' }) : send(400, 'Unknown account');
-    if (/^\/(welcome|memory)\//.test(p) || (accounts && p.startsWith('/ai/'))) {
+    if (/^\/(welcome|memory)\//.test(p) || (accounts && /^\/(ai|notifications)\//.test(p))) {
       let to;
-      try { to = await setup.act(p, form); } catch (err) { return send(200, p.startsWith('/ai/') ? extra(setup.aiPage(session.csrf, err.message), '/accounts') : extra(setup.welcome(session.csrf, err.message))); }
+      try { to = await setup.act(p, form); } catch (err) { return send(200, p.startsWith('/notifications/') ? extra(setup.notifications(session.csrf, err.message), '/accounts') : p.startsWith('/ai/') ? extra(setup.aiPage(session.csrf, err.message), '/accounts') : extra(setup.welcome(session.csrf, err.message))); }
       return to ? go(to) : send(404, 'Not found');
     }
     if (p === '/logout') { auth.logout(cookies.sid); return go('/login', { 'set-cookie': cookie('sid', '', 0) }); }

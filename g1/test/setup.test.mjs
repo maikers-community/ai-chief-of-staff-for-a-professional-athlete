@@ -4,6 +4,8 @@ import { aiStatus, openAi } from '../lib/ai.mjs';
 import { createAuth } from '../lib/auth.mjs';
 import { isProtected, settings } from '../lib/calendar.mjs';
 import { seedCalendar } from '../lib/invites.mjs';
+import { briefTime, dueBriefs } from '../lib/brief.mjs';
+import { prefsOf } from '../lib/prefs.mjs';
 import { comparison } from '../lib/setup.mjs';
 import { openStore } from '../lib/store.mjs';
 import { createWeb } from '../lib/web.mjs';
@@ -91,4 +93,21 @@ test('memory page: the simulation is marked and stays apart from her own data', 
   assert.match(html, /Nothing yet/);
   assert.match(html, /Simulation with invented data/);
   assert.deepEqual(store.data.memory, { meetings: [], greetings: [], off: [] });
+});
+
+test('notifications: her times count at once, and can be switched off', async (t) => {
+  const { store, get, post, cookie, page } = await site(t);
+  const { csrf } = await page();
+  store.data.cal = { read: [], events: { m: { id: 'm', keys: ['m'], title: 'Photo call', start: '2026-12-07T15:30:00.000Z', end: '2026-12-07T16:00:00.000Z', status: 'confirmed', organizer: 'jo@x.test', sources: ['a'] } } };
+  store.data.emails.a = { id: 'a', threadId: 'a', from: 'Jo <jo@x.test>', to: 'mara@maratestfeld.test', subject: 'Photo', text: 'We still need a location for March.', date: '2026-12-07T08:00:00Z' };
+  const e = store.data.cal.events.m, due = (time) => dueBriefs(store, Date.parse(`2026-12-07T${time}:00Z`)).length;
+  assert.deepEqual([due('14:10'), due('14:30')], [0, 1]);
+  assert.equal((await post('/notifications/save', { csrf, brief: '90', morning: '06:30' }, cookie)).headers.get('location'), '/notifications?saved=1');
+  assert.equal(briefTime(store, e), Date.parse('2026-12-07T14:00:00Z'));
+  assert.equal(due('14:10'), 1);
+  assert.match(await (await get('/notifications', cookie)).text(), /value="90" selected/);
+  assert.match(await (await post('/notifications/save', { csrf, brief: '7', morning: '06:30' }, cookie)).text(), /from the list/);
+  await post('/notifications/save', { csrf, brief: '0', morning: '' }, cookie);
+  assert.deepEqual([due('15:00'), prefsOf(store).morning], [0, '']);
+  assert.equal((await post('/notifications/save', { csrf: 'no', brief: '60', morning: '' }, cookie)).status, 403);
 });

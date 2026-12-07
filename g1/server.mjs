@@ -8,6 +8,8 @@ import { useTraining } from './lib/setup.mjs';
 import { openStore } from './lib/store.mjs';
 import { createBot } from './lib/telegram.mjs';
 import { aiStatus, openAi } from './lib/ai.mjs';
+import { wallParts } from './lib/calendar.mjs';
+import { prefsOf } from './lib/prefs.mjs';
 import { triageNew } from './lib/triage.mjs';
 import { createWeb } from './lib/web.mjs';
 
@@ -85,8 +87,8 @@ setInterval(() => {
     bot.sendDueBriefs().catch((e) => console.error(e.message)).finally(() => { preparing = false; });
   }
   const d = new Date();
-  const day = d.toLocaleDateString('sv');
-  if (!bot?.ready() || store.data.lastBrief === day || d.toTimeString().slice(0, 5) !== (env.BRIEF_AT || '07:30')) return;
+  const { day } = wallParts(d);
+  if (!bot?.ready() || store.data.lastBrief === day || wallParts(d).time !== prefsOf(store).morning) return;
   store.data.lastBrief = day;
   store.save();
   bot.sendBrief().catch((e) => console.error(e.message));

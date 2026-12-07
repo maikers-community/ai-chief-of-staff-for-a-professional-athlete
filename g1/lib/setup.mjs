@@ -6,6 +6,7 @@ import { applyIcs, conflictsOf, isProtected, live, settings } from './calendar.m
 import { esc } from './html.mjs';
 import { optionsFor, seedCalendar } from './invites.mjs';
 import { forget, forgetAll, learned, memoryOf, simulated, switchMemory } from './memory.mjs';
+import { BRIEF_TIMES, MORNING_TIMES, prefsOf, savePrefs } from './prefs.mjs';
 import { result, section } from './ui.mjs';
 
 const STEPS = ['intro', 'place', 'ai', 'google', 'outlook', 'training', 'share'];
@@ -141,6 +142,17 @@ export function createSetup(store, { accounts, startAccount, changed = () => {} 
       <p class="text-label soft section">I only count when you meet, how long after training, and how you greet people. No health data and no email text.</p>` };
   }
 
+  const length = (n) => (n < 60 ? `${n} minutes` : n === 60 ? '1 hour' : `${n / 60} hours`);
+  function notifications(csrf, note = '') {
+    const now = prefsOf(store);
+    const list = (name, label, all, chosen, hint) => `<p class="field"><label class="text-body" for="${name}">${label}</label><select class="text-body" id="${name}" name="${name}">${all.map(([v, t]) => `<option value="${v}"${String(v) === String(chosen) ? ' selected' : ''}>${t}</option>`).join('')}</select></p><p class="text-label soft">${hint}</p>`;
+    const add = (all, v) => (v && !all.includes(v) ? [...all, v].sort((a, b) => (a < b ? -1 : 1)) : all);
+    return { title: 'Notifications', drawers: '', body: `<header class="page-head"><h1 class="text-large">Notifications</h1></header>${result(note)}<form class="stack" method="post" action="/notifications/save">${field(csrf)}
+      ${list('brief', 'Meeting brief', [...add(BRIEF_TIMES, now.brief).map((n) => [n, `${length(n)} before`]), [0, 'Off']], now.brief, 'Only for meetings with emails to prepare from. During training, it comes 15 minutes before the training starts.')}
+      ${list('morning', 'Morning summary', [...add(MORNING_TIMES, now.morning).map((t) => [t, t]), ['', 'Off']], now.morning, 'What needs you, and your day.')}
+      <button class="btn btn-main btn-wide text-strong">Save</button></form><p class="text-label soft section">New invitations and calendar changes are always sent at once. To silence everything, mute the chat in Telegram.</p>` };
+  }
+
   // Returns where to go next, or null if the path is not one of these.
   async function act(path, form) {
     const s = setupOf(store);
@@ -153,6 +165,7 @@ export function createSetup(store, { accounts, startAccount, changed = () => {} 
       changed('memory');
       return '/memory';
     }
+    if (path === '/notifications/save') { savePrefs(store, { brief: form.get('brief') || '', morning: form.get('morning') ?? 'missing' }); return '/notifications?saved=1'; }
     if (path.startsWith('/ai/')) { await chooseAi(path.slice(4), form); return '/ai'; }
     const [, root, what, id] = path.split('/');
     if (root !== 'welcome' || !accounts) return null;
@@ -172,5 +185,5 @@ export function createSetup(store, { accounts, startAccount, changed = () => {} 
     store.save();
     return s.done ? '/' : '/welcome';
   }
-  return { welcome, memory, act, aiPage, aiNow };
+  return { welcome, memory, act, aiPage, aiNow, notifications };
 }

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { z } from 'zod';
 import { isOwn, isProtected, live, settings } from './calendar.mjs';
 import { aiAvailable, askAi } from './ai.mjs';
+import { prefsOf } from './prefs.mjs';
 
 export const SECTIONS = { who: 'Who', before: 'Last time', open: 'Still open', goal: 'Possible goals' };
 const MIN = 60_000;
@@ -117,13 +118,13 @@ export function upcoming(store, now = Date.now(), days = 14) {
 
 // An hour before the meeting, or 15 minutes before the training session that covers that moment.
 export function briefTime(store, e) {
-  let t = Date.parse(e.start) - settings.briefMinutesBefore * MIN;
+  let t = Date.parse(e.start) - (prefsOf(store).brief || settings.briefMinutesBefore) * MIN;
   for (const p of live(store.data.cal).filter((o) => !o.allDay && isProtected(o.title)).toReversed()) {
     if (Date.parse(p.start) <= t && t < Date.parse(p.end)) t = Date.parse(p.start) - 15 * MIN;
   }
   return t;
 }
-export const dueBriefs = (store, now = Date.now()) => upcoming(store, now, 1)
+export const dueBriefs = (store, now = Date.now()) => (prefsOf(store).brief ? upcoming(store, now, 1) : [])
   .filter((e) => e.briefSent !== e.start && now >= briefTime(store, e) && now < Date.parse(e.start) && relatedEmails(store, e).length);
 
 export function setGoal(store, e, text) {

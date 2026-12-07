@@ -113,7 +113,7 @@ In setup, before any account is connected, and later under **Accounts > Change A
 
 | Choice | Who gets the emails |
 |---|---|
-| Included: Claude | Anthropic, with the `ANTHROPIC_API_KEY` in `.env`. Sonnet 5.5 sorts, Opus 5.5 writes briefs. If the model declines a request, the API may answer with a fallback model. |
+| Included: Claude | Anthropic, with the `ANTHROPIC_API_KEY` in `.env`. Opus 5.5 sorts and writes briefs. If the model declines a request, the API may answer with a fallback model. |
 | Her own account: Anthropic, OpenAI or Mistral | Only that company, with the model she picks |
 | No AI | No AI company. Keyword rules sort, and briefs show original sentences. The rules are not good enough for the jury's inbox. |
 
@@ -175,7 +175,7 @@ Each draft and invitation shows "Not answered yet" until the app finds her answe
 
 ## Meeting brief
 
-Who is it, what was said last time, what is open, and what could she get out of it. It arrives in Telegram 60 minutes before a meeting. If that falls into training, it arrives 15 minutes before the training starts. `/prep` and the calendar page show it at any time.
+Who is it, what was said last time, what is open, and what could she get out of it. It arrives in Telegram 60 minutes before a meeting; she can change this, and the time of the morning summary, under **Accounts > Notifications**. If that falls into training, it arrives 15 minutes before the training starts. `/prep` and the calendar page show it at any time.
 
 - Emails are chosen by the people's addresses, their organisation, and the name in the meeting title. Suspicious emails are left out.
 - **Every point has a source.** Claude must copy a supporting passage from the email. The code checks that the passage is really there and removes the point if not. This proves the source exists, not that the summary reads it correctly, so the website shows the passage under each point.
@@ -224,9 +224,9 @@ The numbers above are from Claude Opus 5.5. Later the same 45 threads were used 
 | Sonnet 5.5, two runs | 42, 44 | 0 of 12 | about 21 s | $0.15 |
 | Haiku 5.5, one run | 37 | 0 of 12 | about 58 s | $0.02 |
 
-So Sonnet 5.5 sorts the inbox. Haiku marked a real speaker enquiry as suspicious. The prompt had been improved with these threads, so this compares models and is not a new accuracy result. The meeting brief still uses Opus 5.5; no other model was tried for it.
+Opus 5.5 still sorts the inbox. Sonnet 5.5 did as well here, but then marked a real Teams invitation with no text of its own as suspicious, three times out of three; Opus did not, three out of three. The test sets have no invitation like that. Haiku marked a real speaker enquiry as suspicious. The prompt had been improved with these threads, so this compares models and is not a new accuracy result. No other model was tried for the meeting brief.
 
-30 threads take about 11 seconds. Run it again (this uses the API):
+30 threads take about 25 seconds. Run it again (this uses the API):
 
 ```bash
 npm run eval -- eval/set-a.json

@@ -36,7 +36,7 @@ const ALLOWED = /^\/(?:pick|action|goal|memory|countdown)(?:\/|$)/; // nothing t
 const port = Number(process.env.DEMO_PORT || 4300);
 http.createServer((req, res) => {
   const path = req.url.split('?')[0];
-  if (/^\/(?:login|app|go|connect|ticket|enter|welcome|ai|accounts|import|demo)(?:\/|$)/.test(path) || !['GET', 'POST'].includes(req.method) || (req.method === 'POST' && !ALLOWED.test(path))) return res.writeHead(404).end('Not part of the demo');
+  if (/^\/(?:login|app|go|connect|ticket|enter|welcome|ai|notifications|accounts|import|demo)(?:\/|$)/.test(path) || !['GET', 'POST'].includes(req.method) || (req.method === 'POST' && !ALLOWED.test(path))) return res.writeHead(404).end('Not part of the demo');
   if (/\.(css|js)$/.test(path)) return (visitors.values().next().value || visitor()).web.emit('request', req, res);
   const known = (req.headers.cookie || '').match(/(?:^|;\s*)visitor=([\w-]+)/)?.[1];
   const v = visitor(known);
