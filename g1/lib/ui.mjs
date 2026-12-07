@@ -3,10 +3,10 @@
 import fs from 'node:fs';
 import { esc } from './html.mjs';
 
-const shapes = JSON.parse(fs.readFileSync(new URL('../public/icons.json', import.meta.url), 'utf8'));
-const layer = (l) => (l.s || []).map((d) => `<path d="${d}"/>`).join('') + (l.f || []).map((d) => `<path fill="currentColor" fill-rule="evenodd" stroke="none" d="${d}"/>`).join('');
-const ICONS = Object.fromEntries(Object.entries(shapes).map(([k, v]) => [k, (v.q ? `<g opacity="0.35">${layer(v.q)}</g>` : '') + layer(v.p)]));
-export const ico = (k, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
+const ICONS = JSON.parse(fs.readFileSync(new URL('../public/icons.json', import.meta.url), 'utf8'));
+// Each icon is in the page once (see sprite). A month or a week repeats them very often.
+export const ico = (k, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${k}"/></svg>`;
+export const sprite = (html) => `<svg width="0" height="0" class="hide" aria-hidden="true">${[...new Set([...html.matchAll(/<use href="#i-(\w+)"/g)].map((m) => m[1]))].map((k) => `<symbol id="i-${k}" viewBox="0 0 24 24">${ICONS[k]}</symbol>`).join('')}</svg>`;
 
 export const opens = (id) => (id ? ` popovertarget="${id}"` : '');
 export const status = (s) => (s ? `<span class="status status-${s.state === 'tentative' ? 'maybe' : s.state} text-label">${esc(s.text)}</span>` : '');
@@ -54,7 +54,7 @@ function axis(range, step, edges) {
   return hours.map((m) => `<span class="at-${q(m)}${inside.some((x) => Math.abs(x - m) < 30) ? ' plain' : ''}">${m / 60}</span>`).join('')
     + inside.map((m) => `<span class="at-${q(m)} over${m % 60 ? ' part' : ''}">${hour(m)}</span>`).join('');
 }
-const STYLE = { strength: 'training', competition: 'training' }; // same block, own icon
+const STYLE = { strength: 'training', competition: 'training', place: 'training' }; // same block, own icon
 // blocks: { from, to, kind, title, time } in minutes of the day.
 function block(b, range) {
   if (b.to <= range.from || b.from >= range.to) return '';
@@ -75,7 +75,7 @@ export function board(id, days, { open, range, over, choose }) {
   const lines = [];
   for (let m = range.from; m <= range.to; m += 120) lines.push(`<i class="at-${(m - range.from) / 15}"></i>`);
   const band = over && place(over, range);
-  return `<fieldset class="board${choose ? ' board-choose' : ''}"><legend class="hide">Days</legend><div class="board-axis text-note" aria-hidden="true">${axis(range, 120, over ? [over.from, over.to] : [])}</div>
+  return `<fieldset class="board ${choose ? 'board-choose' : 'board-week'}"><legend class="hide">Days</legend><div class="board-axis text-note" aria-hidden="true">${axis(range, 120, over ? [over.from, over.to] : [])}</div>
     <div class="board-lines" aria-hidden="true">${lines.join('')}</div>${band ? `<div class="board-band" aria-hidden="true"><i class="at-${band[0]} to-${band[1]}"></i></div>` : ''}
     ${days.map((d, i) => `<div class="day${d.clash ? ' day-clash' : ''}"><input class="pick-${i}" type="radio" form="" name="${id}" id="${id}-${i}"${i === open ? ' checked' : ''}><label for="${id}-${i}"><span class="text-strong"><span class="short">${esc(d.short)}</span><span class="long">${esc(d.long)}</span></span><span class="text-label${d.clash ? ' over' : ''}"><span class="short">${esc(d.sub)}</span><span class="long">${esc(d.subLong)}</span></span></label><label class="day-hours-label" for="${id}-${i}"><span class="day-hours">${d.blocks.map((b) => block(b, range)).join('')}<span class="at-${(range.to - range.from) / 15 - 1} to-${(range.to - range.from) / 15}"></span></span></label></div>`).join('')}</fieldset>`;
 }
@@ -87,3 +87,14 @@ export function peek({ day, words, blocks, over, drawer: id }) {
   const [at, to] = place(over, range);
   return `<button type="button" class="peek"${opens(id)}><span class="peek-head"><span class="text-strong">${esc(day)}</span><span class="text-label over">${esc(words)}</span>${ico('open', 'icon-open')}</span><span class="peek-hours"><span class="board-axis text-note" aria-hidden="true">${axis(range, 60, [over.from, over.to])}</span><span class="peek-band" aria-hidden="true"><i class="at-${at} to-${to}"></i></span><span class="day-hours">${blocks.map((b) => block(b, range)).join('')}</span></span></button>`;
 }
+
+// ---- Calendar: week, month and year. Each has its own address, so arrows, days and months are links. ----
+export const segments = (views) => `<nav class="segments text-label" aria-label="View">${views.map(([name, href, here]) => `<a href="${esc(href)}"${here ? ' aria-current="page"' : ''}>${name}</a>`).join('')}</nav>`;
+const move = (href, name, cls) => (href ? `<a class="move" href="${esc(href)}" aria-label="${name}">${ico('open', cls)}</a>` : `<span class="move move-end">${ico('open', cls)}</span>`);
+export const period = (title, arrows) => `<header class="period"><h1 class="text-large">${esc(title)}</h1>${arrows ? `<span class="period-move">${move(arrows[0], 'Earlier', 'icon-back')}${move(arrows[1], 'Later', '')}</span>` : ''}</header>`;
+
+// days: { day, classes, icon, words, href }. The first one also says in which column the month starts.
+const column = (day) => `col-${((new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7) + 1}`;
+const dayClass = (d, i, first = '') => [first, ...d.classes, i ? '' : column(d.day)].filter(Boolean).join(' ');
+export const month = (days) => `<div class="month"><div class="month-names text-note" aria-hidden="true">${[...'MTWTFSS'].map((x) => `<span>${x}</span>`).join('')}</div><div class="month-days text-label">${days.map((d, i) => `<a class="${dayClass(d, i, 'cell')}" href="${esc(d.href)}" aria-label="${esc(d.words)}"><b>${Number(d.day.slice(8))}</b>${d.icon ? ico(d.icon) : ''}</a>`).join('')}</div></div>`;
+export const mini = ({ name, words, href, days }) => `<a class="mini" href="${esc(href)}" aria-label="${esc(words)}"><span class="text-strong">${esc(name)}</span><span class="mini-days text-note" aria-hidden="true">${days.map((d, i) => `<span class="${dayClass(d, i)}">${Number(d.day.slice(8))}</span>`).join('')}</span></a>`;

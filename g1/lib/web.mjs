@@ -1,18 +1,19 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import { dismiss, edit, pick } from './actions.mjs';
+import { addCountdown, changeCountdown, removeCountdown } from './countdown.mjs';
 import { canBrief, prepareBrief, setGoal } from './brief.mjs';
 import { fmtDay, fmtTime, live } from './calendar.mjs';
 import { fileURLToPath } from 'node:url';
 import { esc } from './html.mjs';
 import { importBuffer, importPath } from './mail.mjs';
 import { createScreens } from './screens.mjs';
-import { navbar, result, section } from './ui.mjs';
+import { navbar, result, section, sprite } from './ui.mjs';
 
 const asset = (f) => fs.readFileSync(new URL(`../public/${f}`, import.meta.url));
 const ASSETS = { '/design.css': ['text/css', asset('design.css')], '/style.css': ['text/css', asset('style.css')], '/app.js': ['text/javascript', asset('app.js')] };
 
-const html = (title, body, drawers = '', nav = '') => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(title)}</title><link rel="stylesheet" href="/design.css"><link rel="stylesheet" href="/style.css"></head><body><main class="screen">${body}</main>${nav}${drawers}<script src="/app.js"></script></body></html>`;
+const html = (title, body, drawers = '', nav = '') => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(title)}</title><link rel="stylesheet" href="/design.css"><link rel="stylesheet" href="/style.css"></head><body>${sprite(body + nav + drawers)}<main class="screen">${body}</main>${nav}${drawers}<script src="/app.js"></script></body></html>`;
 const page = (title, body) => html(title, body);
 
 export const DEMO = [['1-invitation', 'Federation invitation arrives'], ['2-forwarded', 'Same invitation, forwarded to Gmail'], ['3-moved', 'The meeting moves'], ['4-camp', 'Training camp changes city'], ['5-cancelled', 'A course is cancelled']];
@@ -25,7 +26,7 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
   const loginPage = (step, error) => page('Log in', `<div class="login"><h1 class="text-large">Log in</h1>
     ${error ? `<p class="text-body" role="alert">${esc(error)}</p>` : ''}
     ${step === 'code'
-      ? `<form class="stack" method="post" action="/login/verify"><label class="text-body" for="code">${esc(loginHint())}</label><input class="field text-body" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required autofocus><button class="btn btn-main btn-wide text-strong">Log in</button></form>
+      ? `<form class="stack" method="post" action="/login/verify"><p class="field"><label class="text-body" for="code">${esc(loginHint())}</label><input class="text-body" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required autofocus></p><button class="btn btn-main btn-wide text-strong">Log in</button></form>
          <form method="post" action="/login/code"><button class="btn btn-quiet btn-wide text-strong">Send a new code</button></form>`
       : `<p class="text-body soft">${esc(loginHint())}</p><form method="post" action="/login/code"><button class="btn btn-main btn-wide text-strong">Send code</button></form>`}</div>`);
 
@@ -43,9 +44,9 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
   const fold = (title, body, id = '') => `<details class="fold section"${id && ` id="${id}"`}><summary class="text-strong">${title}</summary><div class="stack">${body}</div></details>`;
   const post = (action, label, csrf, { busy = '', main = false } = {}) => `<form method="post" action="${action}"${busy && ` data-busy="${busy}"`}><input type="hidden" name="csrf" value="${csrf}"><button class="btn ${main ? 'btn-main ' : ''}btn-wide text-strong">${label}</button></form>`;
 
-  const home = (csrf, note) => show('Today', screens.todayScreen(csrf, note), '/');
+  const home = (csrf, note, countNote) => show('Today', screens.todayScreen(csrf, note, countNote), '/');
   const inbox = (csrf, note) => show('All emails', screens.inboxScreen(note, fold('Import emails', `<form class="stack" id="import" data-csrf="${csrf}"><label class="text-label soft" for="files">.eml or .mbox files. Invitations in them go to the calendar.</label><input class="text-label" id="files" name="files" type="file" accept=".eml,.mbox" multiple required><button class="btn btn-wide text-strong">Import</button><p class="text-label live" role="status"></p></form>`)), '/inbox');
-  const calendar = (csrf, note) => show('Calendar', screens.calendarScreen(csrf, note, fold('Demo', `${post('/demo/inbox', 'Load sample inbox (14 emails)', csrf, { busy: 'Sorting the emails. This takes about 20 seconds…' })}
+  const calendar = (csrf, note, query = new URLSearchParams()) => show('Calendar', screens.calendarScreen(csrf, query, note, fold('Demo', `${post('/demo/inbox', 'Load sample inbox (14 emails)', csrf, { busy: 'Sorting the emails. This takes about 20 seconds…' })}
       <p class="text-label soft">Each of these delivers one sample email.</p>${DEMO.map(([n, label]) => post(`/demo/${n}`, label, csrf)).join('')}
       <p class="text-label soft">${accounts?.anyActive() ? 'Starting over deletes all emails and drafts here and reads the accounts again.' : 'Starting over deletes all emails and drafts and reloads the samples.'}</p>${post('/demo/reset', 'Start over', csrf, { busy: 'Starting over…' })}`, 'demo')), '/calendar');
   const invitePage = (a, csrf, note) => show(store.data.cal.events[a.eventId].title, screens.invitePage(a, csrf, note));
@@ -130,7 +131,7 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
         try { await accounts.finish(connect[1], cookies.sid, url.searchParams); } catch (err) { return send(400, accountsPage(session.csrf, err.message)); }
         return go('/accounts');
       }
-      if (p === '/calendar') return send(200, calendar(session.csrf));
+      if (p === '/calendar') return send(200, calendar(session.csrf, '', url.searchParams));
       const waiting = p.startsWith('/invite/') && store.data.actions[p.slice(8)];
       if (waiting?.kind === 'invite') return send(200, invitePage(waiting, session.csrf));
       const meeting = p.startsWith('/brief/') && store.data.cal.events[p.slice(7)];
@@ -180,6 +181,11 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
       const diff = live(store.data.cal).length - before;
       return send(200, calendar(session.csrf, !added.length ? 'This email was already delivered.' : `Email delivered. ${diff > 0 ? 'One new event.' : diff < 0 ? 'One event cancelled.' : 'No new event: the calendar already has it.'}`));
     }
+    if (p === '/countdown' || p.startsWith('/countdown/')) {
+      const given = { title: form.get('title'), date: form.get('date'), eventId: form.get('eventId'), large: form.get('large') === '1' }, id = p.slice(11);
+      const r = !id ? addCountdown(store, given) : form.get('choice') === 'remove' ? removeCountdown(store, id) : changeCountdown(store, id, given);
+      return send(r.ok ? 200 : 400, home(session.csrf, '', r.message));
+    }
     // Picking a time keeps it free. It is not an answer.
     if (p.startsWith('/pick/')) {
       const r = pick(store, p.slice(6), form.get('version'), form.get('choice') || '');
@@ -194,7 +200,7 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
     if (form.get('choice') === 'save') note = a.version !== version ? 'The draft has changed. Check the newest version first.' : edit(store, a.id, (form.get('body') || '').replace(/\r\n/g, '\n')) ? 'Draft saved.' : 'The draft is empty or closed.';
     changed(); // the card in Telegram follows
     if (form.get('back') === 'today') return send(200, home(session.csrf, note));
-    if (form.get('back') === 'calendar') return send(200, calendar(session.csrf, note));
+    if (form.get('back')?.startsWith('calendar')) return send(200, calendar(session.csrf, note, new URLSearchParams(form.get('back').split('?')[1])));
     if (form.get('back') === 'invite' || !store.data.items[a.threadId]) return send(200, invitePage(a, session.csrf, note));
     const source = store.data.items[a.threadId].sources[0];
     return send(200, mail(store.data.emails[source], session.csrf, note));

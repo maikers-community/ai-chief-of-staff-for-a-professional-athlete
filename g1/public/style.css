@@ -12,8 +12,7 @@ button.fact{max-width:100%;overflow-wrap:anywhere;text-align:start}
 .live:empty{position:absolute}
 .today-peek{margin-top:var(--space-24)}
 .all-day{margin-bottom:var(--space-16)}
-.day:has(>input:checked)>input+label>span{max-width:calc(100% + 4px);width:calc(100% + 4px);overflow:hidden;text-overflow:ellipsis}
-.week{margin-top:var(--space-8)}
+.board-choose .day:has(>input:checked)>input+label>span{max-width:calc(100% + 4px);width:calc(100% + 4px);overflow:hidden;text-overflow:ellipsis}
 .notice{margin-block:var(--space-8) var(--space-16)}
 .stack>.notice{margin:0}
 .clash>.btn-quiet{margin-top:var(--space-8)}
@@ -27,5 +26,15 @@ button.fact{max-width:100%;overflow-wrap:anywhere;text-align:start}
 .single-head{display:grid;gap:var(--space-4);margin-bottom:var(--space-24)}
 .single-end{margin-top:var(--space-40)}
 .login{display:grid;gap:var(--space-16);padding-top:var(--space-40)}
-.field{box-sizing:border-box;width:100%;min-height:50px;padding:var(--space-8) var(--space-16);border:1px solid var(--edge);border-radius:var(--radius-control);background:var(--ground);color:var(--ink)}
 .fold>summary{display:flex;align-items:center;min-height:var(--tap);cursor:pointer}
+.board-week .day:has(>input:checked)>input+label>span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* Week, Month and Year are links here, so the back gesture works */
+.segments a{display:grid;place-items:center;min-height:var(--tap);border:1px solid transparent;border-radius:var(--radius-full);color:var(--ink-soft);text-decoration:none}
+.segments a[aria-current]{background:var(--ground);border-color:var(--line);color:var(--ink);font-weight:600}
+a.cell,a.mini,a.fact,a.move{text-decoration:none}
+.move-end{color:var(--line);cursor:default}
+.known{margin-top:var(--space-24)}
+.allday span{min-width:0;overflow-wrap:anywhere}
+.count .notice{margin-top:0}
+/* Seven names side by side on the smallest phones */
+@media(max-width:350px){.period .text-large{font-size:28px;line-height:34px}.board-week .day:not(:has(>input:checked)) .text-strong{font-size:11px}}

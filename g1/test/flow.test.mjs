@@ -112,6 +112,7 @@ test('telegram: pairing, strangers, change, copy, nothing is sent', async (t) =>
   assert.equal(tg.calls.filter((c) => c.method === 'sendMessage').length, 2); // the welcome and one brief
   assert.match(list.text, /^.+\.\n\nOpen for you\n1\. [\s\S]+\n\n2\. [\s\S]+\n\n3\. /);
   assert.ok(list.text.length < 1000);
+  assert.deepEqual(tg.calls.find((c) => c.method === 'setChatMenuButton').menu_button, { type: 'commands' }); // no website address
   const listId = await until(() => store.data.views?.[0]?.id);
   // Open shows the card in the same message, Back returns to the list.
   const withDraft = button(list, 'Open 1').callback_data;
@@ -302,7 +303,25 @@ test('website: closed without login, then save, pick and dismiss', async (t) => 
   calEvent.status = 'tentative';
   calendarChanges(store, [{ type: 'added', id: calEvent.id }]);
   const noMail = Object.values(store.data.actions).find((x) => x.eventId === calEvent.id).id;
-  assert.ok((await (await get('/calendar', cookie)).text()).includes(`popovertarget="m-${noMail}"`));
+  for (const at of ['view=month&at=2026-12', 'view=week&at=2026-12-15&open=1']) assert.ok((await (await get(`/calendar?${at}`, cookie)).text()).includes(`popovertarget="m-${noMail}"`));
+  // Every address of the calendar works, also a wrong one.
+  for (const at of ['view=year', 'view=month&at=2027-01', 'view=week&at=2099-01-01', 'view=month&at=2026-13', 'view=x&at=<script>', 'at=2027-02-30']) {
+    const r = await get(`/calendar?${at}`, cookie);
+    assert.ok(r.status === 200 && !(await r.text()).includes('<script>"'), at);
+  }
+  assert.match(await (await get('/calendar?view=week&at=2099-01-01', cookie)).text(), /not read yet/); // unknown is not free
+  // Countdowns: her own, from the calendar, changed and removed.
+  assert.equal((await post('/countdown', { title: 'Trip', date: '2026-12-20' }, cookie)).status, 403);
+  const wrongDay = await post('/countdown', { csrf, title: 'Trip', date: '2026-12-01' }, cookie);
+  assert.ok(wrongDay.status === 400 && (await wrongDay.text()).includes('Choose a day from today on.'));
+  assert.match(await (await post('/countdown', { csrf, title: '<b>Trip</b>', date: '2026-12-20', large: '1' }, cookie)).text(), /Countdown added[\s\S]*>13<[\s\S]*&#60;b&#62;Trip/);
+  const [trip] = store.data.countdowns;
+  await post(`/countdown/${trip.id}`, { csrf, choice: 'save', title: 'Trip home', date: '2026-12-21' }, cookie);
+  assert.deepEqual([trip.title, trip.date, trip.large], ['Trip home', '2026-12-21', false]);
+  await post('/countdown', { csrf, eventId: calEvent.id }, cookie);
+  assert.equal(store.data.countdowns.length, 2);
+  for (const c of [...store.data.countdowns]) await post(`/countdown/${c.id}`, { csrf, choice: 'remove' }, cookie);
+  assert.equal(store.data.countdowns.length, 0);
   assert.match(await (await get(`/invite/${noMail}`, cookie)).text(), /Anti-Doping-Schulung/);
   assert.match(await (await post(`/action/${noMail}`, { csrf, version: store.data.actions[noMail].version, choice: 'dismiss' }, cookie)).text(), /Dismissed/);
   // With a connected account the inbox starts empty: the button fills it once.

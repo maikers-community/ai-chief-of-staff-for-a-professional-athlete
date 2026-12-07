@@ -28,7 +28,9 @@ The first person with the pairing link becomes the owner. The bot ignores everyo
 |---|---|
 | `/brief` | One message: what needs her most in one sentence, up to three open matters, and today's calendar. The sentence is a fixed template filled with data (`lib/home.mjs`). A new brief replaces the old one. |
 | Open 1, 2, 3 / Back | Shows the draft or invitation in the same message, and returns to the list |
-| `/today`, `/week` | Her calendar |
+| **Today** beside the text field | Opens the Today page directly. Needs `PUBLIC_URL`. |
+| `/today` | Today in one message, with a button to the Today page |
+| `/week` | Her next 7 days |
 | `/prep` | Pick a meeting and get its brief |
 | `/all` | The most important emails, with a button to the full list. All of them without `PUBLIC_URL`. |
 | Compare times | For a conflict: opens the website inside Telegram, already logged in. Needs `PUBLIC_URL`, see below. |
@@ -61,12 +63,12 @@ Without `PUBLIC_URL` the bot shows the times and replies in the chat instead.
 
 | Screen | What it shows |
 |---|---|
-| Today | One sentence, the overlap, two more open matters, her day. Details open in a drawer. |
-| Calendar | The next five days side by side, the list of the open day, then what comes later |
+| Today | One sentence, the overlap, two more open matters, her day, and her countdowns. Details open in a drawer. |
+| Calendar | Week (Monday to Sunday), Month and Year. Each has its own address: `/calendar?view=month&at=2027-01`. Days that were not read are never shown as free. |
 | All emails | Everything, also for the manager. Import is at the bottom. |
 | Accounts | Connections and log out |
 
-`lib/home.mjs` decides what is shown, for the bot and the website. `lib/screens.mjs` and `lib/ui.mjs` turn it into pages. The look comes from `../design`: after a change there, run `npm run design` and restart.
+`lib/home.mjs` and `lib/countdown.mjs` decide what is shown, for the bot and the website. `lib/screens.mjs` and `lib/ui.mjs` turn it into pages. The look comes from `../design`: after a change there, run `npm run design` and restart.
 
 ## Connect accounts
 
@@ -98,7 +100,7 @@ This brings in the calendar, not the emails. Forward those to Gmail if they are 
 Restart, log in to the website and open **Accounts**. After you connect, the page shows which account it is. Nothing is read until you press **Start**.
 
 - Access: read mail in both, read the Outlook calendar, read and write the Google calendar. The app has no permission to send email.
-- It reads the inbox and sent mail of the last 14 days (up to 50 emails per folder or account at a time) and the calendar for the next 60 days, then checks every minute.
+- It reads the inbox and sent mail of the last 14 days (up to 50 emails per folder or account at a time) and the calendar for twelve months from the start of this month, then checks every minute. Federation events are copied into Google for the next 60 days.
 - Federation events are copied into Google under a fixed ID, so there is never a second copy. No invitations go out.
 - A test calendar has no training in it. "Add sample training to Google" adds some, so that conflicts appear.
 - In Google's testing mode, access ends after 7 days. Connect again then.
@@ -121,6 +123,10 @@ These steps use fixed rules, not AI.
 ### Show it
 
 On the website, open **Calendar**, then **Demo** at the bottom. With a connected account, first press "Load sample inbox" to add the 14 sample emails. The other buttons deliver five sample emails in order: an invitation that clashes with training, the same one forwarded, a move, a camp in a new city, and a cancellation. "Start over" deletes all emails and drafts and reloads the samples; the Telegram pairing stays.
+
+## Countdowns
+
+She can count the days to an event in her calendar or to a day of her own (`lib/countdown.mjs`). One from the calendar follows the event's date and goes away when it is cancelled. They are kept in `data/state.json`, are never written into a calendar, and stay after "Start over".
 
 ## Status
 
@@ -191,6 +197,8 @@ The visual check opens every screen in Chrome (light, dark, and 320px wide), mea
 ```bash
 npm run visual
 ```
+
+Run it in this folder. From the folder above, use `npm --prefix g1 run visual`.
 
 It reports anything outside the screen, cut-off text, small tap targets, weak contrast, the accent colour without an overlap, events drawn at the wrong time, script errors, differences from the design, and changed pictures. The result is in `visual/out/report.html`.
 

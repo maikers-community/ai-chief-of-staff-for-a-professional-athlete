@@ -1,13 +1,14 @@
 // Today, Calendar and what opens from them, as HTML. What is shown, and in which order, is decided in home.mjs.
 import { actionFor, inviteOf, isOpen, pendingFor, pickedTime } from './actions.mjs';
 import { briefState } from './brief.mjs';
-import { conflictsOf, dayAround, fmtDay, fmtTime, fmtWhen, isOwn, isProtected, live, wallParts, wallToDate } from './calendar.mjs';
-import { briefStatus, dayWord, decisions, freeTimes, goalOf, homeOf, kindOf, nameOf } from './home.mjs';
+import { addDays, conflictsOf, dayAround, fmtDay, fmtTime, fmtWhen, isOwn, isProtected, live, wallParts } from './calendar.mjs';
+import { countdownSuggestions, countdownsOf } from './countdown.mjs';
+import { briefStatus, dayWord, decisions, freeTimes, goalOf, homeOf, kindOf, monthOf, nameOf, rangeOf, weekOf, yearOf } from './home.mjs';
 import { esc } from './html.mjs';
 import { NO_LINK, canWrite, openIn } from './links.mjs';
 import { statusOf } from './status.mjs';
 import { ranked } from './triage.mjs';
-import { board, dayLine, drawer, hoursOf, ico, notice, opens, peek, result, row, rows, section, status } from './ui.mjs';
+import { board, dayLine, drawer, hoursOf, ico, mini, month, notice, opens, peek, period, result, row, rows, section, segments, status } from './ui.mjs';
 
 const DAY = 86_400_000;
 const NUMBER = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
@@ -15,19 +16,18 @@ const count = (n) => NUMBER[n] || String(n);
 const short = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 const upper = (s) => s && s[0].toUpperCase() + s.slice(1);
 
-// The kinds of home.mjs, with their own icons for strength training and races.
+// The kinds of home.mjs, with their own icons for strength training and camps.
 export function iconOf({ title }) {
   if (/\b(strength|krafttraining|gym|weights)\b/i.test(title)) return 'strength';
-  if (/\brace\b|wettkampf|competition/i.test(title)) return 'competition';
-  return kindOf(title);
+  return { camp: 'place' }[kindOf(title)] || kindOf(title);
 }
 
-const addDays = (day, n) => new Date(Date.parse(`${day}T12:00Z`) + n * DAY).toISOString().slice(0, 10);
 const noon = (day) => `${day}T12:00:00Z`;
 const minutes = (iso) => { const [h, m] = fmtTime(iso).split(':').map(Number); return h * 60 + m; };
 // Minutes on one day. Something that began the day before starts at 0.
 const spanOn = (e, day) => ({ from: wallParts(e.start).day < day ? 0 : minutes(e.start), to: wallParts(e.end).day > day ? 1440 : minutes(e.end) });
 const onDay = (e, day) => wallParts(e.start).day <= day && wallParts(Math.max(Date.parse(e.start), Date.parse(e.end) - 1)).day >= day;
+const isLong = (e) => Boolean(e.allDay) || Date.parse(e.end) - Date.parse(e.start) >= DAY;
 const times = (e) => (e.allDay ? 'All day' : `${fmtTime(e.start)}–${fmtTime(e.end)}`);
 const blockOf = (e, day, kind = iconOf(e)) => ({ ...spanOn(e, day), kind, title: e.title, time: times(e) });
 
@@ -48,7 +48,7 @@ export function createScreens(store, { accounts }) {
 
   // Of two events that overlap, the one that could move: an open invitation, then a federation event, then not training.
   const weight = (e) => (inviteOf(store, e.id)?.status === 'pending' ? 4 : 0) + (e.origin === 'microsoft' || e.typedByHand ? 2 : 0) + (isProtected(e.title) ? 0 : 1);
-  const clashOf = (e) => conflictsOf(cal(), e).filter((o) => { const a = weight(e), b = weight(o); return a > b || (a === b && a > 0 && (e.start > o.start || (e.start === o.start && e.id > o.id))); });
+  const clashOf = (e) => conflictsOf(cal(), e).filter((o) => { const a = weight(e), b = weight(o); return a > b || (a === b && (e.start > o.start || (e.start === o.start && e.id > o.id))); });
 
   // "Wed" this week, "24 Dec" later.
   const near = (day) => day >= today() && day < addDays(today(), 7);
@@ -189,19 +189,17 @@ export function createScreens(store, { accounts }) {
     return mail && add(`event-${e.id}`, () => drawer(`event-${e.id}`, e.title, [fmtWhen(e), e.location].filter(Boolean).join(', '), `${a ? status(statusOf(a)) : ''}${original(mail, true)}`));
   }
 
-  function eventRow(e, csrf, drawers, withDate) {
+  function eventRow(e, csrf, drawers, { back = 'calendar', side = '', when = '' } = {}) {
     const clash = clashOf(e);
     const a = inviteOf(store, e.id);
     const cancelled = e.status === 'cancelled', declined = cancelled && e.answer?.value === 'declined';
-    const last = e.allDay && fmtDay(Date.parse(e.end) - DAY / 2);
-    const when = !withDate ? '' : !e.allDay ? times(e) : last === fmtDay(e.start) ? 'All day' : `Until ${last}`;
     const more = [when, e.location, !cancelled && hasBrief(e) ? (briefStatus(store, e) === 'ready' ? 'Brief ready' : 'Meeting brief') : ''].filter(Boolean).join(', ');
     const sub = [
       clash.length ? `<span class="text-label over">Overlaps with ${esc(clash.map((c) => c.title).join(', '))}</span>` : '',
       cancelled && !declined ? '<span class="text-label">Cancelled</span>' : a ? status(statusOf(a)) : '',
       more ? `<span class="text-label soft">${esc(more)}</span>` : '',
     ].join('');
-    return row({ icon: cancelled ? 'cancelled' : clash.length ? 'clash' : iconOf(e), title: e.title, sub, side: withDate ? fmtDay(e.start) : times(e), cls: cancelled ? 'agenda-cancelled' : '', drawer: detail(e, csrf, 'calendar', drawers) });
+    return row({ icon: cancelled ? 'cancelled' : clash.length ? 'clash' : iconOf(e), title: e.title, sub, side: side || (isLong(e) ? 'All day' : times(e)), cls: cancelled ? 'agenda-cancelled' : '', drawer: detail(e, csrf, back, drawers) });
   }
 
   // ---- Today ----
@@ -227,7 +225,31 @@ export function createScreens(store, { accounts }) {
     }).join('')}</p>`;
   }
 
-  function todayScreen(csrf, note) {
+  // ---- Countdown ----
+  const countIcon = (c) => ({ competition: 'competition', camp: 'place' }[c.kind] || (c.eventId ? iconOf(cal().events[c.eventId]) : 'calendar'));
+  const countSub = (c) => [fmtDay(noon(c.date)), c.eventId && cal().events[c.eventId].location].filter(Boolean).join(', ');
+  const countForm = (action, csrf, inner) => `<form class="stack" method="post" action="${action}#countdown"><input type="hidden" name="csrf" value="${csrf}">${inner}</form>`;
+  const countField = (id, label, attrs) => `<p class="field"><label class="text-label soft" for="${id}">${label}</label><input class="text-body" id="${id}" ${attrs} required></p>`;
+  const countFields = (id, c) => `${countField(`${id}-t`, 'What', `type="text" name="title" maxlength="80" autocomplete="off" value="${esc(c?.title)}"`)}${countField(`${id}-d`, 'Date', `type="date" name="date" min="${today()}" value="${c?.date || ''}"`)}`;
+  const countSwitch = (id, on) => `<label class="switch-row text-body" for="${id}-m">Show large<input type="checkbox" role="switch" name="large" value="1" id="${id}-m"${on ? ' checked' : ''}></label>`;
+
+  function countdown(csrf, note, drawers) {
+    const { large, all } = countdownsOf(store);
+    const others = all.filter((c) => c !== large);
+    for (const c of all) {
+      const id = `c-${c.id}`;
+      drawers.set(id, drawer(id, c.title, `${c.text}, ${countSub(c)}`, countForm(`/countdown/${c.id}`, csrf, `${c.eventId ? '<p class="text-body">From your calendar. When the event moves, this follows.</p>' : countFields(id, c)}${countSwitch(id, c.marked)}
+        <button class="btn btn-main btn-wide text-strong" name="choice" value="save">Save</button><button class="btn btn-quiet text-strong" name="choice" value="remove" formnovalidate>Remove countdown</button>`)));
+    }
+    const offers = countdownSuggestions(store).map((s) => `<li><form method="post" action="/countdown#countdown"><input type="hidden" name="csrf" value="${csrf}"><button class="row" name="eventId" value="${esc(s.eventId)}">${ico(iconOf(s))}<span class="row-main"><span class="text-strong">${esc(s.title)}</span><span class="text-label soft">${esc(fmtDay(noon(s.date)))}</span></span><span class="row-side text-strong">Add</span></button></form></li>`);
+    drawers.set('c-add', drawer('c-add', 'New countdown', offers.length ? 'From your calendar, or your own' : 'Your own', `${offers.length ? `${rows(offers)}<h3 class="text-heading count-own">Your own</h3>` : ''}${countForm('/countdown', csrf, `${countFields('c-new')}${countSwitch('c-new')}<button class="btn btn-main btn-wide text-strong">Add countdown</button>`)}`));
+    const big = large && `<button type="button" class="count-main"${opens(`c-${large.id}`)}><span class="count-number"><span class="text-count">${large.days || 'Today'}</span>${large.days ? `<span class="text-heading">${large.days === 1 ? 'day' : 'days'} to</span>` : ''}</span><span class="count-what">${ico(countIcon(large))}<span class="row-main"><span class="text-strong">${esc(large.title)}</span><span class="text-label soft">${esc(countSub(large))}</span></span>${ico('open', 'icon-open')}</span></button>`;
+    const line = (c) => row({ icon: countIcon(c), title: c.title, sub: `<span class="text-label soft">${esc(countSub(c))}</span>`, side: c.text, drawer: `c-${c.id}` });
+    return `<section class="section count" id="countdown"><header class="count-head"><h2 class="text-heading">Countdown</h2><button type="button" class="head-action text-strong"${opens('c-add')}>Add</button></header>${result(note)}
+      ${big || '<p class="text-body soft">Count the days to a race or a camp.</p>'}${others.length ? rows(others.slice(0, 3).map(line)) : ''}${others.length > 3 ? `<details class="fold"><summary class="text-strong">${others.length - 3} more</summary>${rows(others.slice(3).map(line))}</details>` : ''}</section>`;
+  }
+
+  function todayScreen(csrf, note, countNote) {
     const drawers = new Map();
     const home = homeOf(store);
     const first = decisions(store).find((d) => d.key === home.summary.key);
@@ -237,58 +259,138 @@ export function createScreens(store, { accounts }) {
       const m = matter(first), day = wallParts(m.e.start).day, over = overlapSpan(m.e, m.clash);
       drawing = `<div class="today-peek">${peek({ day: fmtDay(m.e.start), words: `${over.words} overlap`, over: spanOn(over, day), drawer: idOf(m), blocks: [...m.clash.map((c) => blockOf(c, day)), blockOf(m.e, day, 'clash')] })}</div>`;
     }
-    const whole = home.day.allDay.map((s) => eventRow(cal().events[s.id], csrf, drawers));
+    const whole = home.day.allDay.map((s) => eventRow(cal().events[s.id], csrf, drawers, { back: 'today' }));
     const steps = daySteps(home.day.steps, csrf, drawers);
     const inbox = row({ title: `All emails (${Object.keys(store.data.items).length})`, side: home.more ? `${home.more} more open` : '', href: '/inbox' });
     const body = `<header class="page-head"><h1 class="text-large">Today</h1><span class="text-label soft">${esc(fmtDay(Date.now()))}</span></header>${result(note)}${sentence(home.summary.parts, csrf, drawers)}${drawing}
       ${section(home.also.length ? (first ? 'Also open for you' : 'Open for you') : 'Emails', rows([...home.also.map((d) => matterRow(matter(d))), inbox]))}
-      ${section('Your day', `${whole.length ? `<div class="all-day">${rows(whole)}</div>` : ''}${steps.length ? dayLine(steps) : whole.length ? '' : '<p class="text-body soft">Nothing planned.</p>'}`)}`;
+      ${section('Your day', `${whole.length ? `<div class="all-day">${rows(whole)}</div>` : ''}${steps.length ? dayLine(steps) : whole.length ? '' : '<p class="text-body soft">Nothing planned.</p>'}`)}${countdown(csrf, countNote, drawers)}`;
     return { body, drawers: [...drawers.values()].join('') };
   }
 
   // ---- Calendar ----
-  function calendarScreen(csrf, note, extra = '') {
-    const drawers = new Map();
-    const days = Array.from({ length: 5 }, (_, i) => addDays(today(), i));
-    const everything = Object.values(cal().events).sort((a, b) => a.start.localeCompare(b.start));
-    const now = new Date().toISOString();
-    const clashes = events().filter((e) => e.end > now && clashOf(e).length);
-    const inView = clashes.filter((e) => days.some((d) => onDay(e, d)));
-    const drawn = inView.find((e) => wallParts(e.start).day >= days[0]) || null; // the two lines across the board belong to the first overlap
+  const address = (view, at, pick) => `/calendar?view=${view}&at=${at}${pick ? '&open=1' : ''}`;
+  const dated = (day, options) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...options }).format(new Date(noon(day))).replace(',', '');
+  const monthName = (m) => `${dated(`${m}-01`, { month: 'long' })}${m.slice(0, 4) === today().slice(0, 4) ? '' : ` ${m.slice(0, 4)}`}`;
+  const lastDay = (e) => wallParts(Math.max(Date.parse(e.start), Date.parse(e.end) - 1)).day;
+  const nth = (day) => { const n = Number(day.slice(8)); return `the ${n}${n > 10 && n < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`; };
+  const fact = (text, icon) => `<span class="fact">${icon ? ico(icon) : ''}${esc(text)}</span>`;
+  const say = (html) => `<p class="day-summary text-summary">${html}</p>`;
+  // "One overlap" opens the first one, if it can be answered or has an email.
+  function overlapFact(n, first, csrf, back, drawers) {
+    const id = detail(first, csrf, back, drawers), inner = `${ico('clash')}${count(n)} ${n === 1 ? 'overlap' : 'overlaps'}`;
+    return id ? `<button type="button" class="fact fact-clash"${opens(id)}>${inner}</button>` : `<span class="fact fact-clash">${inner}</span>`;
+  }
+  const notRead = () => `The calendars were read until ${dated(rangeOf(store).to, { day: 'numeric', month: 'long', year: 'numeric' })}. What comes later is not known yet.`;
+
+  function weekView(csrf, at, pick, drawers) {
+    const w = weekOf(store, at, Date.now(), pick), now = new Date().toISOString(), back = `calendar?view=week&at=${at}`;
+    const of = (list) => list.map((x) => cal().events[x.id]);
+    const days = w.days.map((d) => ({ ...d, events: of(d.events) }));
+    const long = of(w.long), bars = long.filter((e) => e.status !== 'cancelled');
+    const clashes = [...new Set(days.flatMap((d) => d.events))].filter((e) => e.end > now && e.status !== 'cancelled' && clashOf(e).length);
+    // The two lines across the board belong to one overlap: the one on the open day, or else the first.
+    const startsOn = (e, day) => wallParts(e.start).day === day;
+    const drawn = clashes.find((e) => startsOn(e, w.open)) || clashes.find((e) => wallParts(e.start).day >= w.first);
     const held = events().filter((e) => inviteOf(store, e.id)?.status === 'pending' && pickedTime(store, inviteOf(store, e.id))).map((e) => ({ ...e.asked, title: e.title }));
-    const cols = days.map((d) => {
-      const list = events().filter((e) => !e.allDay && onDay(e, d));
-      const label = fmtDay(noon(d)), over = inView.filter((e) => wallParts(e.start).day === d);
-      const meetings = list.filter((e) => iconOf(e) === 'meeting');
-      const main = over.length ? `${overlapSpan(over[0], clashOf(over[0])).words.replace('hours', 'h')} overlap` : d === days[0] ? 'Today' : meetings.length === 1 ? short(meetings[0].title, 22) : meetings.length ? `${meetings.length} meetings` : list.length ? 'No meetings' : 'Nothing planned';
+    const on = (e, day) => wallParts(e.start).day <= day && lastDay(e) >= day;
+    const cols = days.map(({ day, known, today: isToday, events: list }) => {
+      const shown = list.filter((e) => e.status !== 'cancelled'), over = clashes.find((e) => startsOn(e, day)), bar = bars.find((e) => on(e, day));
+      const meetings = shown.filter((e) => iconOf(e) === 'meeting');
+      const sub = over ? `${overlapSpan(over, clashOf(over)).words.replace('hours', 'h')} overlap` : isToday ? 'Today' : bar ? bar.title : meetings.length > 1 ? `${meetings.length} meetings` : meetings[0]?.title || (shown.length ? shown.every((e) => isProtected(e.title)) && iconOf(shown[0]) !== 'competition' ? 'Training' : shown[0].title : known ? 'Nothing planned' : 'Not read yet');
       return {
-        clash: drawn && wallParts(drawn.start).day === d, short: label.slice(0, 3), long: label, sub: String(Number(d.slice(8))), subLong: main,
-        blocks: [...list.map((e) => blockOf(e, d, clashOf(e).length ? 'clash' : iconOf(e))).sort((x, y) => (x.kind === 'clash') - (y.kind === 'clash')), ...held.filter((h) => wallParts(h.start).day === d).map((h) => blockOf(h, d, 'free'))],
+        clash: Boolean(drawn && startsOn(drawn, day)), short: dated(day, { weekday: 'short' }), long: fmtDay(noon(day)), sub: String(Number(day.slice(8))), subLong: sub,
+        blocks: [...shown.map((e) => blockOf(e, day, clashes.includes(e) ? 'clash' : iconOf(e))).sort((x, y) => (x.kind === 'clash') - (y.kind === 'clash')), ...held.filter((h) => startsOn(h, day)).map((h) => blockOf(h, day, 'free'))],
       };
     });
     const band = drawn && spanOn(overlapSpan(drawn, clashOf(drawn)), wallParts(drawn.start).day);
-    const open = Math.max(0, cols.findIndex((c) => c.clash));
-    const lists = days.map((d, i) => {
-      const list = everything.filter((e) => onDay(e, d)).map((e) => [e.allDay ? '' : e.start, eventRow(e, csrf, drawers)]);
-      for (const h of held) if (wallParts(h.start).day === d) list.push([h.start, row({ icon: 'free', title: h.title, sub: '<span class="text-label soft">You picked this time. Not agreed yet.</span>', side: times(h) })]);
-      list.sort((x, y) => x[0].localeCompare(y[0]));
-      return `<section class="section day-list list-${i}"><h2 class="text-heading section-head">${esc(new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(noon(d))).replace(',', ''))}</h2>${list.length ? rows(list.map((x) => x[1])) : '<p class="text-body soft">Nothing planned.</p>'}</section>`;
+    const lists = days.map(({ day, known, events: list }, i) => {
+      const items = [...long.filter((e) => on(e, day)).map((e) => ['', eventRow(e, csrf, drawers, { back })]), ...list.map((e) => [e.start, eventRow(e, csrf, drawers, { back })])];
+      for (const h of held) if (startsOn(h, day)) items.push([h.start, row({ icon: 'free', title: h.title, sub: '<span class="text-label soft">You picked this time. Not agreed yet.</span>', side: times(h) })]);
+      items.sort((x, y) => x[0].localeCompare(y[0]));
+      return `<section class="section day-list list-${i}"><h2 class="text-heading section-head">${dated(day, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>${items.length ? rows(items.map((x) => x[1])) : `<p class="text-body soft">${known ? 'Nothing planned.' : esc(notRead())}</p>`}</section>`;
     }).join('');
-    // After these five days: everything except training for two weeks, then only what the federation sent.
-    const end = wallToDate(addDays(today(), 5)).toISOString(), twoWeeks = wallToDate(addDays(today(), 14)).toISOString();
-    const later = everything.filter((e) => e.start >= end && (e.start < twoWeeks ? !isProtected(e.title) || clashOf(e).length : e.origin === 'microsoft')).slice(0, 15);
 
-    const week = [1, 2, 3].includes(new Date(noon(days[0])).getUTCDay()) ? 'this week' : 'in the next five days';
-    const after = clashes.filter((e) => !inView.includes(e));
-    const target = inView[0] && detail(inView[0], csrf, 'calendar', drawers);
-    const words = `${count(inView.length)} ${inView.length === 1 ? 'overlap' : 'overlaps'}`;
-    const conclusion = inView.length
-      ? `${target ? `<button type="button" class="fact fact-clash"${opens(target)}>${ico('clash')}${words}</button>` : `<span class="fact fact-clash">${ico('clash')}${words}</span>`} ${week}, ${inView.length > 1 ? 'the first ' : ''}${onWord(wallParts(inView[0].start).day)}.`
-      : `<span class="fact">No overlaps</span> ${week}.${after.length ? ` ${count(after.length)} later, ${after.length > 1 ? 'the first ' : ''}on <span class="fact">${esc(fmtDay(after[0].start))}</span>.` : ''}`;
-    const body = `<header class="page-head"><h1 class="text-large">Calendar</h1></header>${result(note)}<p class="day-summary text-summary">${conclusion}</p>
-      <div class="week">${board('week', cols, { open, range: hoursOf(cols.flatMap((c) => c.blocks), band), over: band })}${lists}</div>
-      ${later.length ? section('Later', rows(later.map((e) => eventRow(e, csrf, drawers, true)))) : ''}${extra}`;
-    return { body, drawers: [...drawers.values()].join('') };
+    const weekday = (day) => dated(day, { weekday: 'long' });
+    const during = (e) => { const from = wallParts(e.start).day, to = lastDay(e); return from <= w.first && to >= w.last ? 'all week' : from === to ? `on ${weekday(from)}` : from <= w.first ? `until ${weekday(to)}` : to >= w.last ? `from ${weekday(from)}` : `${weekday(from)} to ${weekday(to)}`; };
+    const season = [...bars, ...days.flatMap((d) => d.events)].find((e) => e.status !== 'cancelled' && ['camp', 'competition'].includes(kindOf(e.title)));
+    const thisWeek = days.some((d) => d.today), first = clashes[0];
+    const when = first && (thisWeek ? onWord(wallParts(first.start).day) : `on ${weekday(wallParts(first.start).day)}`);
+    const sentence = first ? `${overlapFact(clashes.length, first, csrf, back, drawers)}, ${clashes.length > 1 ? 'the first ' : ''}${when}.`
+      : season ? `${fact(season.title, iconOf(season))}${season.location ? ` in ${esc(season.location)}` : ''}, ${during(season)}.`
+        : days.some((d) => d.known) ? `${fact('No overlaps')} this week.` : `This week is ${fact(days.some((d) => d.events.length) ? 'not fully read yet' : 'not read yet')}.`;
+    const part = (day) => dated(day, { day: 'numeric', month: 'short' });
+    const title = w.first.slice(0, 7) === w.last.slice(0, 7) ? `${Number(w.first.slice(8))}–${part(w.last)}` : `${part(w.first)} – ${part(w.last)}`;
+    return {
+      at: thisWeek ? today() : w.open,
+      html: `${period(title, [w.before && address('week', w.before), w.after && address('week', w.after)])}${say(sentence)}
+        <div class="week">${bars.map((e) => `<p class="allday text-label">${ico(iconOf(e))}<span><b>${esc(e.title)}</b>${e.location ? `, ${esc(e.location)}` : ''}${during(e) === 'all week' ? '' : `, ${during(e)}`}</span></p>`).join('')}${board('week', cols, { open: days.findIndex((d) => d.day === w.open), range: hoursOf(cols.flatMap((c) => c.blocks), band), over: band })}${lists}</div>`,
+    };
+  }
+
+  // Classes of one day in Month and Year: today, camps and competitions as bars, overlaps.
+  function dayClasses(d, season) {
+    const bar = season.find((s) => s.from <= d.day && s.to >= d.day);
+    const over = d.mark?.kind === 'overlap';
+    return [d.today ? 'today' : !over && (d.day < today() || !d.known) ? 'past' : '', ...(bar ? ['span', bar.from === d.day ? 'span-from' : '', bar.to === d.day ? 'span-to' : ''] : []), over ? 'over-day' : ''].filter(Boolean);
+  }
+
+  function monthView(csrf, at, drawers) {
+    const m = monthOf(store, at.slice(0, 7)), now = new Date().toISOString(), back = `calendar?view=month&at=${m.month}`;
+    const cells = m.days.map((d) => {
+      const kind = d.mark?.kind, start = m.season.find((s) => s.from === d.day && s.kind === 'camp');
+      const icon = kind === 'overlap' ? 'clash' : kind === 'competition' ? 'competition' : kind === 'camp' ? start && 'place' : kind === 'meeting' ? 'meeting' : null;
+      return { day: d.day, classes: dayClasses(d, m.season), icon, href: address('week', d.day, true), words: `${dated(d.day, { day: 'numeric', month: 'long' })}${!d.known ? ', not read yet' : d.mark ? `, ${kind === 'overlap' ? 'overlap: ' : ''}${d.mark.title}` : ''}` };
+    });
+    const list = events().filter((e) => e.end > now && wallParts(e.start).day <= m.last && lastDay(e) >= m.first);
+    const clashes = list.filter((e) => clashOf(e).length && wallParts(e.start).day >= m.first);
+    const shown = list.filter((e) => clashes.includes(e) || !['training', 'recovery'].includes(kindOf(e.title)));
+    const side = (e) => { const from = wallParts(e.start).day, to = lastDay(e); return from === to ? `${dated(from, { weekday: 'short' })} ${Number(from.slice(8))}` : from.slice(0, 7) === to.slice(0, 7) ? `${Number(from.slice(8))}–${dated(to, { day: 'numeric', month: 'short' })}` : `${dated(from, { day: 'numeric', month: 'short' })} – ${dated(to, { day: 'numeric', month: 'short' })}`; };
+    const season = m.season.filter((s) => s.to >= today()).slice(0, 2).map((s) => `${fact(s.title, { camp: 'place' }[s.kind] || s.kind)} ${s.from === s.to ? `on ${nth(s.from)}` : s.from < m.first ? `until ${s.to > m.last ? 'the end of the month' : nth(s.to)}` : `from ${nth(s.from)}`}`);
+    const first = clashes[0] && wallParts(clashes[0].start).day;
+    const known = m.days.some((d) => d.known);
+    const sentence = first ? `${overlapFact(clashes.length, clashes[0], csrf, back, drawers)}, ${clashes.length > 1 ? 'the first ' : ''}on ${dated(first, { weekday: 'long' })} ${Number(first.slice(8))}.`
+      : season.length ? `${season.join(', ')}.` : !known ? `This month is ${fact('not read yet')}.` : shown.length ? `${fact('No overlaps')} this month.` : list.length ? `Only ${fact('training')} so far.` : `${fact('Nothing planned')} so far.`;
+    return {
+      at: m.month === today().slice(0, 7) ? today() : m.first,
+      html: `${period(monthName(m.month), [m.before && address('month', m.before), m.after && address('month', m.after)])}${say(sentence)}${month(cells)}${known && m.days.at(-1).known ? '' : `<p class="text-label soft known">${esc(notRead())}</p>`}
+        ${shown.length ? section('This month', rows(shown.map((e) => eventRow(e, csrf, drawers, { back, side: side(e), when: isLong(e) ? '' : times(e) })))) : ''}`,
+    };
+  }
+
+  function yearView() {
+    const y = yearOf(store);
+    // Months that were not read are left out: an empty month would look free.
+    const months = y.months.filter((m) => m.days.some((d) => d.known));
+    const season = [...new Map(months.flatMap((m) => m.season).filter((s) => s.to >= today()).map((s) => [s.id, s])).values()];
+    const over = months.flatMap((m) => m.overlaps).filter((d) => d >= today());
+    const inMonth = (day) => `in ${dated(day, { month: 'long' })}`;
+    const part = (list, icon, one, many, href) => {
+      if (!list.length) return null;
+      const words = `${count(list.length).toLowerCase()} ${list.length === 1 ? one : many}`, day = list[0].from || list[0];
+      const inner = (text) => (href ? `<a class="fact fact-clash" href="${esc(href)}">${ico(icon)}${text}</a>` : fact(text, icon));
+      return (start) => `${inner(start ? upper(words) : words)}${list.length > 1 ? ', the first' : ''} ${inMonth(day)}`;
+    };
+    const parts = [part(over, 'clash', 'day with an overlap', 'days with overlaps', over[0] && address('week', over[0], true)), part(season.filter((s) => s.kind === 'competition'), 'competition', 'competition', 'competitions'), part(season.filter((s) => s.kind === 'camp'), 'place', 'camp', 'camps')].filter(Boolean);
+    const name = (m, i) => `${dated(m.first, { month: 'long' })}${i && m.month.endsWith('-01') ? ` ${m.month.slice(0, 4)}` : ''}`;
+    const words = (m) => [monthName(m.month), ...m.season.map((s) => s.title), m.overlaps.length && `${m.overlaps.length} ${m.overlaps.length === 1 ? 'day' : 'days'} with an overlap`].filter(Boolean).join(', ');
+    return {
+      at: today(),
+      html: `${period('12 months')}${say(parts.length ? `${parts.map((p, i) => p(!i)).join(', ')}.` : `${fact('No competitions or camps')} so far.`)}
+        <div class="year">${months.map((m, i) => mini({ name: name(m, i), words: words(m), href: address('month', m.month), days: m.days.map((d) => ({ day: d.day, classes: dayClasses(d, m.season) })) })).join('')}</div>${y.range.complete ? '' : `<p class="text-label soft known">${esc(notRead())}</p>`}`,
+    };
+  }
+
+  // query: view (week, month, year), at (a day or a month), open (that day is open).
+  function calendarScreen(csrf, query, note, extra = '') {
+    const drawers = new Map();
+    const given = query.get('at') || '', day = /^\d{4}-\d\d$/.test(given) ? `${given}-01` : given;
+    const real = /^20\d\d-\d\d-\d\d$/.test(day) && !Number.isNaN(Date.parse(noon(day))) && new Date(noon(day)).toISOString().slice(0, 10) === day;
+    const at = real ? day : today();
+    const view = ['month', 'year'].includes(query.get('view')) ? query.get('view') : 'week';
+    const v = view === 'year' ? yearView() : view === 'month' ? monthView(csrf, at, drawers) : weekView(csrf, at, real && query.get('open') === '1', drawers);
+    const tabs = segments([['Week', address('week', v.at), view === 'week'], ['Month', address('month', v.at.slice(0, 7)), view === 'month'], ['Year', '/calendar?view=year', view === 'year']]);
+    return { body: `${tabs}${result(note)}${v.html}${extra}`, drawers: [...drawers.values()].join('') };
   }
 
   // ---- All emails ----
