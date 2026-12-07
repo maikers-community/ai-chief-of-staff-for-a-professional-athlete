@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createAuth } from '../lib/auth.mjs';
+import { briefState } from '../lib/brief.mjs';
 import { importBuffer, importPath } from '../lib/mail.mjs';
 import { calendarChanges, seedCalendar, syncInvites } from '../lib/invites.mjs';
 import { openStore } from '../lib/store.mjs';
@@ -333,4 +334,25 @@ test('website: closed without login, then save, pick and dismiss', async (t) => 
   assert.match(await (await get('/calendar', cookie)).text(), /Nordlauf call[\s\S]{0,300}Meeting brief/);
   await post('/logout', { csrf }, cookie);
   assert.equal((await get('/', cookie)).status, 303);
+});
+
+test('telegram brief: no marks on the lock screen, the goal has its source, and she can answer from it', async (t) => {
+  const tg = await fakeTelegram(t);
+  const store = openStore(null);
+  store.data.ownerId = 7;
+  store.data.emails.a = { id: 'a', threadId: 'a', from: 'Jo <jo@x.test>', to: 'mara@maratestfeld.test', subject: 'Photo', text: 'We still need a location for March.', date: '2026-12-07T08:00:00Z' };
+  const e = { id: 'm', keys: ['m'], title: 'Photo call', start: '2026-12-07T15:30:00.000Z', end: '2026-12-07T16:00:00.000Z', status: 'tentative', organizer: 'jo@x.test', sources: [], open: { app: 'Outlook', url: 'https://outlook.live.com/item' } };
+  store.data.cal = { read: [], events: { m: e } };
+  store.data.actions.i = { id: 'i', version: 1, kind: 'invite', eventId: 'm', threadId: 'cal:m', status: 'pending', options: [] };
+  const { key } = briefState(store, e);
+  const point = (section, text) => ({ section, text, emailId: 'a', quote: 'We still need a location' });
+  e.brief = { key, by: 'claude', points: [point('open', 'The location is open.'), point('goal', 'Settle the location.')], contact: { text: 'Jo (jo@x.test)', last: '2026-12-07T08:00:00Z', emailId: 'a' } };
+  const bot = createBot(store, { token: 'T', api: tg.api, log() {} });
+  const send = async () => { tg.calls.length = 0; await bot.sendPrep(e); const c = tg.calls.find((x) => x.method === 'sendMessage'); return { text: c.text, buttons: c.reply_markup.inline_keyboard.flat() }; };
+  const first = await send();
+  assert.match(first.text, /^Photo call, 16:30\nSuggested goal: Settle the location\.\n\n.*tentative\nGoal from email \[1\]\n/);
+  assert.equal(first.buttons[0].text, 'Accept or decline in Outlook');
+  assert.equal(first.buttons[0].url, 'https://outlook.live.com/item');
+  Object.assign(store.data.actions.i, { status: 'answered', answer: 'accepted' });
+  assert.ok(!(await send()).buttons.some((b) => /Accept/.test(b.text)));
 });

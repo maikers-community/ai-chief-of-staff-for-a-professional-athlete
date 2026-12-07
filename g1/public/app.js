@@ -101,6 +101,13 @@ for (const link of document.querySelectorAll('[data-write]')) link.addEventListe
   pick(link, status);
 });
 
+for (const link of document.querySelectorAll('a[data-day]')) link.addEventListener('click', (e) => {
+  const { account, day, web } = link.dataset;
+  link.href = `/go#${pack({ app: 'Outlook', account, day, web })}`;
+  if (inTelegram) { e.preventDefault(); tellTelegram('web_app_open_link', { url: link.href }); }
+  pick(link, statusNear(link));
+});
+
 const APPS = {
   Outlook: { compose: 'ms-outlook://compose?', web: /^https:\/\/outlook\.(live|office|office365)\.com\// },
   Gmail: { compose: 'googlegmail:///co?', web: /^https:\/\/mail\.google\.com\/mail\// },
@@ -108,8 +115,12 @@ const APPS = {
 const going = document.querySelector('#go');
 if (going) try {
   const m = unpack(location.hash.slice(1)), kind = APPS[m.app], app = going.querySelector('[data-compose]'), original = going.querySelector('[data-original]');
-  app.href = kind.compose + ['to', 'subject', 'body'].map((k) => `${k}=${encodeURIComponent(m[k])}`).join('&');
-  app.textContent = `Open the ${m.app} app`;
+  if (m.day) {
+    app.href = `ms-outlook://events?view=day&date=${encodeURIComponent(m.day)}`;
+    original.textContent = 'Outlook on the web';
+    going.querySelector('[data-after]').textContent = `Tap the meeting and answer it there, with ${m.account}. Then go back to Telegram.`;
+  } else app.href = kind.compose + ['to', 'subject', 'body'].map((k) => `${k}=${encodeURIComponent(m[k])}`).join('&');
+  app.textContent = m.day ? 'Show that day in Outlook' : `Open the ${m.app} app`;
   going.querySelector('h1').textContent = `Opening ${m.app}…`;
   app.hidden = false;
   if (kind.web.test(m.web)) { original.href = m.web; original.hidden = false; }

@@ -40,7 +40,7 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
   // Telegram cannot open other apps, but the phone's browser can. The email is in the address after the #,
   // which stays on the phone, so this page needs no login and shows nothing by itself.
   const goPage = page('Opening your email app', `<div class="login" id="go"><h1 class="text-large">Opening…</h1><p class="text-body">If nothing happens, tap the first button.</p>
-    <a class="btn btn-main btn-wide text-strong" data-compose hidden></a><a class="btn btn-wide text-strong" data-original hidden>Original email on the web</a><p class="text-label soft">After sending, go back to Telegram.</p></div>`);
+    <a class="btn btn-main btn-wide text-strong" data-compose hidden></a><a class="btn btn-wide text-strong" data-original hidden>Original email on the web</a><p class="text-label soft" data-after>After sending, go back to Telegram.</p></div>`);
 
   const screens = createScreens(store, { accounts });
   const show = (title, { body, drawers }, here) => html(title, (demo ? DEMO_NOTE : '') + body, drawers, here ? navbar(here, Boolean(accounts), demo) : '');

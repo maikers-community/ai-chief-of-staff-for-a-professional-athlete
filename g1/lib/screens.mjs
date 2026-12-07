@@ -5,6 +5,7 @@ import { addDays, conflictsOf, dayAround, fmtDay, fmtTime, fmtWhen, isOwn, isPro
 import { countdownSuggestions, countdownsOf } from './countdown.mjs';
 import { briefStatus, dayWord, decisions, freeTimes, goalOf, homeOf, kindOf, monthOf, nameOf, rangeOf, weekOf, yearOf } from './home.mjs';
 import { esc } from './html.mjs';
+import { readable } from './mail.mjs';
 import { NO_LINK, canWrite, openIn } from './links.mjs';
 import { statusOf } from './status.mjs';
 import { ranked } from './triage.mjs';
@@ -78,6 +79,10 @@ export function createScreens(store, { accounts }) {
     return to && { ...to, account: accounts?.status().find((x) => x.name === to.app || (x.id === 'google' && to.app === 'Gmail'))?.email };
   }
   // data-pick: the script tells the server which time she picked when she copies or opens.
+  // Opens the day in the Outlook app, where she taps the meeting. A link to the meeting itself only brought the app to the front on an iPhone.
+  // Microsoft documents neither, so /go also offers the web.
+  const eventLink = (to, e, text, cls, choice = '') => (to.app === 'Outlook' && e.remote?.microsoft && to.account
+    ? `<a class="btn ${cls} text-strong" href="${esc(to.url)}" target="_blank" rel="noopener noreferrer" data-account="${esc(to.account)}" data-day="${wallParts(e.start).day}" data-web="${esc(to.url)}"${choice && ` data-pick="${choice}"`}>${text}</a>` : webLink(to, text, cls, choice));
   const webLink = (to, text, cls, choice = '') => `<a class="btn ${cls} text-strong" href="${esc(to.url)}" target="_blank" rel="noopener noreferrer" data-open${choice && ` data-pick="${choice}"`}>${text}</a>`;
   // The script builds the link when she taps, from the text as it is then. See /go in web.mjs.
   const writeLink = (a, to, text, choice = '', { cls = 'btn-main', label = `Open in ${to.app}` } = {}) => `<a class="btn ${cls} text-strong" href="/go" target="_blank" data-write="${text}" data-app="${to.app}" data-to="${esc(a.to)}" data-subject="${esc(a.subject)}" data-web="${esc(to.url)}"${choice && ` data-pick="${choice}"`}>${label}</a>`;
@@ -122,7 +127,7 @@ export function createScreens(store, { accounts }) {
     const mine = days.findIndex((d) => d.mine);
     const asked = `<p class="text-body">${esc(e.title)} ${clash.every((c) => c.protected) ? `takes ${over.words} out of` : `overlaps for ${over.words} with`} ${esc(clash.map((c) => c.title).join(' and '))}. ${free.length ? `${free.map((d) => d.long).join(' and ')} ${free.length === 1 ? 'has' : 'have'} a free time.` : freeTimes(0)}</p>
       ${free.length ? `<label class="btn btn-main btn-wide text-strong" for="${id}-${first}">See ${days[first].long.slice(0, 3)} ${days[first].sub}</label>` : ''}
-      ${to ? webLink(to, `Accept anyway in ${to.app}`, free.length ? 'btn-quiet' : 'btn-main', `o${a.options.findIndex((o) => o.response === 'accept')}`) : `<p class="text-label soft">${NO_LINK}</p>`}${clash.filter(canChange).map((c) => webLink(c.edit, `Move ${esc(c.title)} instead`, 'btn-quiet')).join('')}${status(statusOf(a))}<p class="text-label live" role="status"></p>`;
+      ${to ? eventLink(to, e, `Accept anyway in ${to.app}`, free.length ? 'btn-quiet' : 'btn-main', `o${a.options.findIndex((o) => o.response === 'accept')}`) : `<p class="text-label soft">${NO_LINK}</p>`}${clash.filter(canChange).map((c) => webLink(c.edit, `Move ${esc(c.title)} instead`, 'btn-quiet')).join('')}${status(statusOf(a))}<p class="text-label live" role="status"></p>`;
     return `<form class="clash" method="post" action="/action/${a.id}">${hidden(csrf, a, back)}
       ${board(id, days, { open: mine >= 0 ? mine : days.findIndex((d) => d.clash), range: hoursOf(days.flatMap((d) => d.blocks), band), over: band, choose: true })}
       ${days.map((d, n) => `<div class="panel panel-${n}">${d.clash ? asked : draft(a, d.o.body, `r-${a.id}-${d.i}`, `o${d.i}`)}</div>`).join('')}${dismissButton}</form>`;
@@ -132,7 +137,7 @@ export function createScreens(store, { accounts }) {
     if (m.clash.length) return clashForm(m, csrf, back);
     const to = answerIn(m.a);
     return `<form class="stack" method="post" action="/action/${m.a.id}">${hidden(csrf, m.a, back)}<p class="text-body">${esc(fmtWhen(m.e))}. It overlaps with nothing.</p>
-      ${to ? webLink(to, `Answer in ${to.app}`, 'btn-main btn-wide') : `<p class="text-label soft">${NO_LINK}</p>`}${status(statusOf(m.a))}<p class="text-label live" role="status"></p>${dismissButton}</form>`;
+      ${to ? eventLink(to, m.e, `Accept or decline in ${to.app}`, 'btn-main btn-wide') : `<p class="text-label soft">${NO_LINK}</p>`}${status(statusOf(m.a))}<p class="text-label live" role="status"></p>${dismissButton}</form>`;
   }
 
   // An invitation often comes without a message. Then there is nothing to unfold, only where it is.
@@ -142,7 +147,7 @@ export function createScreens(store, { accounts }) {
     if (!mail) return '';
     if (!mail.text.trim()) return `<div class="original text-label"><p class="soft">${NO_TEXT(mail)}</p>${onWeb(mail, ico('mail'))}</div>`;
     const more = Object.values(emails()).some((o) => o.threadId === mail.threadId && o.id !== mail.id);
-    return `<details class="original"${isOpenNow ? ' open' : ''}><summary class="text-label">${ico('mail')}Original email</summary><p class="draft-text text-body">${esc(mail.text)}</p>
+    return `<details class="original"${isOpenNow ? ' open' : ''}><summary class="text-label">${ico('mail')}Original email</summary><p class="draft-text text-body">${esc(readable(mail.text))}</p>
       <p class="links text-label">${more ? `<a class="source-link" href="/mail/${mail.id}">Whole conversation</a>` : ''}${onWeb(mail)}</p></details>`;
   }
   // Her own events are changed in her calendar, not here. The next sync brings the new time back.
@@ -445,7 +450,7 @@ export function createScreens(store, { accounts }) {
     const last = a || actionFor(store, mail.threadId);
     const others = Object.values(emails()).filter((o) => o.threadId === mail.threadId && o.id !== mail.id).sort((x, y) => x.date.localeCompare(y.date));
     const e = a?.kind === 'invite' && cal().events[a.eventId];
-    const body = `<div class="stack">${item?.suspicious ? notice('suspicious', 'This email looks suspicious', 'Nothing it asks for was done.') : ''}${mail.text.trim() ? `<p class="draft-text text-body">${esc(mail.text)}</p>` : `<p class="text-body soft">${NO_TEXT(mail)}</p>`}${mail.open ? `<p class="text-label">${onWeb(mail, ico('mail'))}</p>` : ''}</div>
+    const body = `<div class="stack">${item?.suspicious ? notice('suspicious', 'This email looks suspicious', 'Nothing it asks for was done.') : ''}${mail.text.trim() ? `<p class="draft-text text-body">${esc(readable(mail.text))}</p>` : `<p class="text-body soft">${NO_TEXT(mail)}</p>`}${mail.open ? `<p class="text-label">${onWeb(mail, ico('mail'))}</p>` : ''}</div>
       <div id="draft">${a ? `<section class="section">${e ? `<h2 class="text-heading">${esc(e.title)}</h2><p class="text-label soft section-head">${esc(fmtWhen(e))}</p>${inviteForm(ofInvite(a), csrf, 'mail')}` : mailForm(a, csrf, 'mail')}</section>` : last ? `<p class="section">${status(statusOf(last))}</p>` : ''}</div>
       ${others.length ? section('Same conversation', rows(others.map((o) => row({ title: nameOf(o.from), sub: `<span class="row-line text-label soft">${esc(o.subject)}</span>`, side: fmtDay(o.date), href: `/mail/${o.id}` })))) : ''}`;
     return single(mail.subject, `${esc(nameOf(mail.from))}, ${esc(fmtDay(mail.date))} ${fmtTime(mail.date)}<br>To ${esc(nameOf(mail.to))}`, body, note);

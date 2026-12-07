@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { dismiss, edit, isOpen, pendingFor, pick, pickedTime } from './actions.mjs';
+import { dismiss, edit, inviteOf, isOpen, pendingFor, pick, pickedTime } from './actions.mjs';
 import { conflictsOf, fmtDay, fmtTime, fmtWhen, live, wallParts } from './calendar.mjs';
 import { describeInvite } from './invites.mjs';
 import { SECTIONS, briefState, canBrief, dueBriefs, prepareBrief, setGoal, upcoming } from './brief.mjs';
@@ -60,7 +60,8 @@ export function createBot(store, { token, api = 'https://api.telegram.org', publ
     const to = openIn(store, a);
     return [
       ...(body ? [body.length <= 256 ? { text: 'Copy reply', copy_text: { text: body } } : { text: 'Copy reply', callback_data: `copy${choice}:${a.id}:${a.version}` }] : []),
-      ...(to ? [{ text: `${to.app} on the web`, url: to.url }] : []),
+      // Telegram cannot open the Outlook app itself, the website can (see eventLink in screens.mjs).
+      ...(to ? [a.kind !== 'invite' ? { text: `${to.app} on the web`, url: to.url } : publicUrl && to.app === 'Outlook' ? pageButton('Accept or decline', `/invite/${a.id}`) : { text: `Accept or decline in ${to.app}`, url: to.url }] : []),
     ];
   }
   const dismissButton = (a) => ({ text: 'Dismiss', callback_data: `dismiss:${a.id}:${a.version}` });
@@ -258,7 +259,8 @@ export function createBot(store, { token, api = 'https://api.telegram.org', publ
     const refs = [];
     const ref = (id) => { if (!refs.includes(id)) refs.push(id); return `[${refs.indexOf(id) + 1}]`; };
     const goal = goalOf(e);
-    const lines = [`${e.title}, ${fmtTime(e.start)}`, ...(goal ? [`${goal.own ? 'Your goal' : 'Suggested goal'}: ${goal.text}${goal.own ? '' : ` ${ref(goal.emailId)}`}`] : []), '', `${fmtWhen(e)}${e.location ? ` · ${e.location}` : ''}${e.status === 'tentative' ? ' · tentative' : ''}`];
+    const lines = [`${e.title}, ${fmtTime(e.start)}`, ...(goal ? [`${goal.own ? 'Your goal' : 'Suggested goal'}: ${goal.text}`] : []), '', `${fmtWhen(e)}${e.location ? ` · ${e.location}` : ''}${e.status === 'tentative' ? ' · tentative' : ''}`];
+    if (goal && !goal.own) lines.push(`Goal from email ${ref(goal.emailId)}`); // not in the first lines, which the lock screen shows
     if (!b.contact) lines.push('', 'I found no emails with these people, so there is nothing to summarise.');
     for (const [key, name] of Object.entries(SECTIONS)) {
       const rows = key === 'who' && b.contact ? [`${b.contact.text}. Last email ${fmtDay(b.contact.last)}. ${ref(b.contact.emailId)}`] : [];
@@ -268,7 +270,10 @@ export function createBot(store, { token, api = 'https://api.telegram.org', publ
     if (b.contact && b.by === 'rules') lines.push('', 'Original sentences, not summarised by AI.');
     const emails = refs.map((id, i) => mailButton(`Email ${i + 1}`, id));
     const buttons = Array.from({ length: Math.ceil(emails.length / 3) }, (_, i) => emails.slice(i * 3, i * 3 + 3));
-    await say(lines.join('\n'), [...buttons, [{ text: e.goal ? 'Change my goal' : 'Set my goal', callback_data: `goal:${e.id}` }]]);
+    const invite = inviteOf(store, e.id); // she may open the brief before she has answered
+    const answer = invite?.status === 'pending' ? answerButtons(invite) : [];
+    if (answer.length) lines.push('', 'You have not answered this invitation yet.');
+    await say(lines.join('\n'), [...(answer.length ? [answer] : []), ...buttons, [{ text: e.goal ? 'Change my goal' : 'Set my goal', callback_data: `goal:${e.id}` }]]);
   };
 
   bot.sendDueBriefs = async () => {

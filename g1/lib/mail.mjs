@@ -50,6 +50,10 @@ export async function importPath(store, target) {
   return added;
 }
 
+// For reading only: the line a mail app adds at the end says nothing. The stored text stays as it was sent.
+const APP_LINE = /\s*(?:sent from (?:my |outlook|mail for|yahoo|samsung)|get outlook for|von meinem [^\n]{1,30} gesendet|gesendet (?:von|mit) (?:meinem |outlook|der outlook))[^\n]{0,160}\s*$/i;
+export const readable = (text) => String(text).replace(APP_LINE, '').trimEnd();
+
 export function threadEmails(store, threadId) {
   return Object.values(store.data.emails).filter((e) => e.threadId === threadId).sort((a, b) => a.date.localeCompare(b.date));
 }

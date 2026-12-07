@@ -36,7 +36,8 @@ The first person with the pairing link becomes the owner. The bot ignores everyo
 | Compare times | For a conflict: opens the website inside Telegram, already logged in. Needs `PUBLIC_URL`, see below. |
 | Copy reply | Copies the draft. Drafts over 256 characters come as their own message, because Telegram's copy button takes no more. |
 | Answer in Gmail / Outlook | Opens the draft in the website, and from there the app with the reply filled in. Needs `PUBLIC_URL`. |
-| Gmail / Outlook on the web | Opens the original email or event, for example to accept an invitation |
+| Accept or decline in Outlook / Gmail | Opens the invitation there. With `PUBLIC_URL`, the website opens that day in the Outlook app, where she taps the meeting. Microsoft does not document that link, so Outlook on the web is offered too. Also in the meeting brief, until she has answered. |
+| Gmail / Outlook on the web | Opens the original email |
 | Change / Dismiss | Changes the draft, or closes it without an answer |
 | Original email | Shows the source |
 

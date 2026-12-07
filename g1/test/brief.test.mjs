@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readable } from '../lib/mail.mjs';
 import { fileURLToPath } from 'node:url';
 import { briefState, briefTime, canBrief, checkPoints, dueBriefs, prepareBrief, relatedEmails, withoutHealth } from '../lib/brief.mjs';
 import { seedCalendar } from '../lib/invites.mjs';
@@ -77,4 +78,10 @@ test('triage: a conversation she answered last waits for the other side', async 
   await triageNew(store, { useAi: false });
   assert.equal(ranked(store)[0].priority, 'none');
   assert.equal(Object.keys(store.data.actions).length, 0);
+});
+
+test('email text: the line of the mail app is hidden, everything else stays', () => {
+  assert.equal(readable('Best,\nAlex\n\n\nSent from Outlook for iOS<https://aka.ms/o0ukef>\n'), 'Best,\nAlex');
+  assert.equal(readable('Grüße\n\nVon meinem iPhone gesendet'), 'Grüße');
+  for (const text of ['Sent from my iPhone by mistake.\n\nPlease answer by Friday.', 'The shoes were sent from Hamburg.', 'Hello']) assert.equal(readable(text), text);
 });
