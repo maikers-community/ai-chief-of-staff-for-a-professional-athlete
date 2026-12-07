@@ -18,7 +18,7 @@ export function measure() {
   for (const e of all) if (e.matches('h1,h2,h3,.btn,.status,.row-side,.day-summary,.point,.draft-text') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') out.push(`Text is wider than its box: ${label(e)}`);
 
   // Everything she can tap is 44px high. Words inside the sentence are the exception.
-  for (const e of all) if (e.matches('a,button,summary,textarea,select,.day>label') && !e.matches('.fact')) {
+  for (const e of all) if (e.matches('a,button,summary,textarea,select,.switch-row,.field input,.day>label') && !e.matches('.fact')) {
     const { height } = e.getBoundingClientRect();
     if (height < 43.5) out.push(`Only ${Math.round(height)}px high to tap: ${label(e)}`);
   }
@@ -37,6 +37,10 @@ export function measure() {
     if (ratio < 4.5) out.push(`Contrast ${ratio.toFixed(1)}: ${label(e)}`);
   }
 
+  // An overlap is always orange, also in Month and Year.
+  for (const e of all) if (e.matches('.over-day') && e.classList.contains('past')) out.push(`An overlap looks like a past day: ${label(e)}`);
+  for (const e of all) if (e.matches('.period h1') && e.getBoundingClientRect().height > parseFloat(getComputedStyle(e).lineHeight) * 1.5) out.push(`The period needs two lines: ${label(e)}`);
+
   // The accent colour is only for overlaps.
   const probe = document.createElement('i');
   probe.style.color = 'var(--accent)';
@@ -45,7 +49,7 @@ export function measure() {
   probe.remove();
   for (const e of all) {
     const s = getComputedStyle(e);
-    if ((s.color === accent || s.backgroundColor === accent) && !e.closest('.over,.fact-clash,.block-clash,.icon-accent,.peek-band,.board-band')) out.push(`Accent colour without an overlap: ${label(e)}`);
+    if ((s.color === accent || s.backgroundColor === accent) && !e.closest('.over,.fact-clash,.block-clash,.icon-accent,.peek-band,.board-band,.over-day')) out.push(`Accent colour without an overlap: ${label(e)}`);
   }
 
   // The names of two days do not run into each other.
@@ -85,7 +89,7 @@ export function measure() {
 
 // How the parts of the design look, for comparing the app with the design's preview.
 export function styles(scope) {
-  const parts = ['.text-large', '.text-summary', '.fact', '.fact-clash', '.peek', '.peek-head', '.peek-hours', '.peek .block-training', '.peek .block-clash', '.section', '.section-head', '.rows', 'button.row', '.row-line', '.row-side', '.dayline', '.step-time', '.step-main', '.navbar', '.navbar a[aria-current]', '.navbar a:not([aria-current])', '.board', '.board-axis', '.day>label', '.agenda-title', '.screen'];
+  const parts = ['.text-large', '.text-summary', '.fact', '.fact-clash', '.peek', '.peek-head', '.peek-hours', '.peek .block-training', '.peek .block-clash', '.section', '.section-head', '.rows', 'button.row', '.row-line', '.row-side', '.dayline', '.step-time', '.step-main', '.navbar', '.navbar a[aria-current]', '.navbar a:not([aria-current])', '.board', '.board-axis', '.day>label', '.agenda-title', '.period', '.count-head', '.count-main', '.text-count', '.count-what', '.head-action', '.segments', '.screen'];
   const props = ['color', 'backgroundColor', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'borderTopWidth', 'borderTopColor', 'borderTopStyle', 'borderTopLeftRadius', 'paddingLeft', 'paddingTop', 'marginTop', 'display', 'gap'];
   const found = {};
   for (const p of parts) {

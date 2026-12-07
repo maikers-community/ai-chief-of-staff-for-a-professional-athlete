@@ -13,6 +13,7 @@ import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
 import { pick } from '../lib/actions.mjs';
 import { createAuth } from '../lib/auth.mjs';
+import { addCountdown, countdownSuggestions } from '../lib/countdown.mjs';
 import { prepareBrief } from '../lib/brief.mjs';
 import { applyIcs } from '../lib/calendar.mjs';
 import { briefStatus, decisions, summaryOf } from '../lib/home.mjs';
@@ -71,6 +72,13 @@ async function scenarios() {
   const allDay = 'BEGIN:VEVENT\r\nUID:f2\r\nDTSTAMP:20261207T080000Z\r\nDTSTART;VALUE=DATE:20261207\r\nDTEND;VALUE=DATE:20261209\r\nSUMMARY:Medientage\r\nLOCATION:Musterstadt\r\nEND:VEVENT\r\n';
   const two = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\n${ics('f1', '20261208T143000', '20261208T170000', 'Sponsorentermin')}${allDay}END:VCALENDAR\r\n`;
   calendarChanges(full, applyIcs(full.data.cal, two, { origin: 'microsoft' }));
+  // Countdowns: from the calendar, her own, today and tomorrow, more than four.
+  for (const s of countdownSuggestions(overlap).slice(0, 2)) addCountdown(overlap, { eventId: s.eventId });
+  addCountdown(overlap, { title: 'Trip home', date: '2026-12-20' });
+  for (const [title, date] of [['Anreise', '2026-12-07'], ['Qualifikationsnormfristverlängerungsantrag', '2026-12-08'], ['Pass', '2027-02-01'], ['Visum', '2027-03-01'], ['Ferien', '2027-07-01']]) addCountdown(full, { title, date, large: date === '2026-12-07' });
+  addCountdown(hard, { title: 'Qualifikationsnormfristverlängerungsantrag', date: '2026-12-08' });
+  // One calendar was not read to the end.
+  hard.data.cal.range = { google: { from: '2026-11-30T23:00:00.000Z', to: '2027-02-14T23:00:00.000Z' } };
   return { overlap, picked, quiet, hard, full };
 }
 
@@ -78,8 +86,15 @@ async function scenarios() {
 const opener = (id) => async (page) => { await page.locator(`[popovertarget="${id}"]:not(.drawer-close):visible`).first().click(); await page.locator(`#${id}`).waitFor({ state: 'visible' }); };
 function screensOf(name, store) {
   const list = [['today', '/'], ['calendar', '/calendar'], ['inbox', '/inbox']];
+  const at = (view, day, open) => `/calendar?view=${view}&at=${day}${open ? '&open=1' : ''}`;
+  const now = new Date().toISOString().slice(0, 10);
+  list.push(['calendar-month', at('month', now.slice(0, 7))], ['calendar-year', '/calendar?view=year']);
+  if (name === 'overlap') list.push(['calendar-camp', at('week', '2027-01-11')], ['calendar-two-months', at('week', '2026-12-28')], ['calendar-sunday-start', at('month', '2027-08')], ['calendar-last-month', at('month', '2027-11')], ['calendar-january', at('month', '2027-01')]);
+  if (name === 'hard') list.push(['calendar-not-read', at('week', '2027-02-15')], ['calendar-half-read', at('month', '2027-02')]);
   const all = decisions(store);
   const drawers = all.slice(0, 3).map((d, i) => [`today-drawer-${i + 1}`, '/', opener(`m-${d.key}`)]);
+  if (['overlap', 'quiet'].includes(name) || LIVE) drawers.push(['countdown-add', '/', opener('c-add')]);
+  for (const [i, c] of (store.data.countdowns || []).slice(0, name === 'overlap' ? 3 : 0).entries()) drawers.push([`countdown-change-${i + 1}`, '/', opener(`c-${c.id}`)]);
   const a = invitation(store);
   if (a) list.push(['invite', `/invite/${a.id}`]);
   if (a && store.data.actions[a.id].options.length > 1) drawers.push(['today-other-time', '/', async (page) => { await opener(`m-${a.id}`)(page); await page.locator(`#m-${a.id} .day:not(.day-clash) > label`).first().click(); }]);
@@ -147,6 +162,7 @@ async function walk() {
   const step = async (what, ok) => { try { if (await ok() === false) fail('walk', what); } catch (err) { fail('walk', `${what}: ${err.message.split('\n')[0]}`); } };
   try {
     const events = [];
+    let mailPage = '';
     await context.exposeFunction('sent', (type, data) => { events.push([type, JSON.parse(data)]); });
     await context.addInitScript(() => { window.TelegramWebviewProxy = { postEvent: (type, data) => window.sent(type, data) }; });
     const page = await context.newPage();
@@ -178,9 +194,40 @@ async function walk() {
       await page.locator('textarea[name=body]').fill('My own words');
       await page.getByRole('button', { name: 'Save changes' }).click();
       await page.getByText('Draft saved.').waitFor();
+      mailPage = `${base}/mail/${d.emailId}`;
       return store.data.actions[d.actionId].body === 'My own words';
     });
-    await step('"Back to chat" closes the Mini App', async () => { await page.getByRole('button', { name: 'Back to chat' }).click(); await page.waitForTimeout(50); return events.some(([t]) => t === 'web_app_close'); });
+    await step('Year, month, day, and back again', async () => {
+      await page.goto(`${base}/calendar`);
+      await page.getByRole('link', { name: 'Year' }).click();
+      await page.locator('a.mini').nth(1).click();
+      await page.locator('h1', { hasText: 'January 2027' }).waitFor();
+      await page.getByRole('link', { name: '13 January' }).click();
+      await page.locator('h2:visible', { hasText: 'Wednesday 13 January' }).waitFor();
+      await page.getByRole('link', { name: 'Later' }).click();
+      await page.locator('h1', { hasText: '18–24 Jan' }).waitFor();
+      await page.goBack();
+      await page.goBack();
+      await page.locator('h1', { hasText: 'January 2027' }).waitFor();
+    });
+    await step('A countdown can be added, changed and removed', async () => {
+      await page.goto(base);
+      await page.locator('.head-action').click();
+      await page.locator('#c-add').getByRole('button', { name: /Indoor race/ }).click();
+      await page.getByText('Countdown added.').waitFor();
+      const inView = await page.locator('#countdown').evaluate((e) => e.getBoundingClientRect().top < innerHeight);
+      await page.locator('.head-action').click();
+      await page.getByLabel('What').last().fill('Trip home');
+      await page.locator('#c-new-d').fill('2026-12-20');
+      await page.locator('#c-add .switch-row').click();
+      await page.getByRole('button', { name: 'Add countdown' }).click();
+      await page.locator('.text-count', { hasText: '13' }).waitFor();
+      await page.locator('.count-main').click();
+      await page.locator('.drawer:popover-open').getByRole('button', { name: 'Remove countdown' }).click();
+      await page.locator('.text-count', { hasText: '47' }).waitFor();
+      return inView && store.data.countdowns.length === 1;
+    });
+    await step('"Back to chat" closes the Mini App', async () => { await page.goto(mailPage); await page.getByRole('button', { name: 'Back to chat' }).click(); await page.waitForTimeout(50); return events.some(([t]) => t === 'web_app_close'); });
   } finally { await context.close(); web.closeAllConnections(); web.close(); }
 }
 
