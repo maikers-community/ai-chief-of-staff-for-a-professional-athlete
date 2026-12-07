@@ -1,5 +1,7 @@
 # Try the demo
 
+**[Watch the video](demo-video.mp4)** (73 seconds) to see it with Telegram and Outlook on a phone. Waiting times are cut, and email addresses are hidden.
+
 The app with invented data only: no login, no keys, no Telegram. During the hackathon it had a temporary public address. Now you can run it on your own computer.
 
 You need [Node](https://nodejs.org) 22.9 or later. Download this repository, open a terminal in its folder, and run:

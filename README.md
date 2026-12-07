@@ -9,6 +9,8 @@ A hackathon prototype from 7 December 2026. A Telegram bot and a mobile web page
 
 AI reads the language. Fixed rules run the calendar. She decides.
 
+**[Watch the demo video](demo/demo-video.mp4)** (73 seconds, with music): an invitation overlaps with training, and the reply goes out from Outlook. Filmed on an iPhone with test accounts.
+
 ## Folders
 
 - [`app/`](app/README.md): the bot and the website, with setup, tests and limits
