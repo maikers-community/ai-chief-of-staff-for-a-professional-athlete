@@ -29,7 +29,7 @@ Everything below happened on 7 December 2026, with several Claude Code sessions 
 | 5. On a real iPhone | The icons looked uneven: solid shapes larger than the thin figures | Their sizes are now balanced against each other |
 | 6. Calendar and countdown | Week, Month and Year instead of five days, and the days left until a race or a camp | She plans a season, not a week |
 
-Step 6 and the balanced icons are checked in Chrome, not yet on a phone.
+The calendar, the countdown and the balanced icons were also tried on an iPhone, inside Telegram. Android is not tested.
 
 ## Third-party icons
 
