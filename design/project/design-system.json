@@ -1,0 +1,25 @@
+{
+ "v": 3,
+ "layout": "files",
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-07T11:00:00Z"
+ },
+ "title": "Athlete Agent Design System",
+ "namespace": "AthleteAgent",
+ "libraries": [],
+ "sections": {},
+ "groups": [],
+ "assetGroups": {},
+ "blobs": {},
+ "docs": {
+  "readme": "project/README.md",
+  "sections": []
+ },
+ "lastChange": {
+  "by": "Claude",
+  "at": "2026-12-07T12:01:13Z",
+  "via": "Claude Code",
+  "note": "Black, white and grey in the iOS manner; Summary sentences for more cases; three levels with a drawer; accent only for overlaps"
+ }
+}

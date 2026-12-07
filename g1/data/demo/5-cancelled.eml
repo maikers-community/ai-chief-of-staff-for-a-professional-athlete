@@ -1,0 +1,40 @@
+From: Petra Hahn <hahn@verband.test>
+To: mara.testfeld@verband.test
+Subject: Abgesagt: Anti-Doping-Schulung
+Date: Mon, 07 Dec 2026 11:20:00 +0100
+Message-ID: <c5@sample.test>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="G1BOUNDARY"
+
+--G1BOUNDARY
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Liebe Mara,
+
+die Schulung am 15. Dezember fällt aus.
+
+Viele Grüße
+Petra Hahn
+
+--G1BOUNDARY
+Content-Type: text/calendar; charset=utf-8; method=CANCEL
+Content-Transfer-Encoding: 8bit
+
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//G1 sample//EN
+METHOD:CANCEL
+BEGIN:VEVENT
+UID:f-doping@verband.test
+DTSTAMP:20261207T102000Z
+SEQUENCE:1
+SUMMARY:Anti-Doping-Schulung
+DTSTART;TZID=W. Europe Standard Time:20261215T103000
+DTEND;TZID=W. Europe Standard Time:20261215T113000
+ORGANIZER;CN=Petra Hahn:mailto:hahn@verband.test
+STATUS:CANCELLED
+END:VEVENT
+END:VCALENDAR
+
+--G1BOUNDARY--

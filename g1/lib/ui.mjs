@@ -1,0 +1,89 @@
+// The components of design/ as functions. Same markup as design/build.py, filled with real data.
+// Positions are classes (at-N, to-N: quarter hours from the top), because the page allows no inline styles.
+import fs from 'node:fs';
+import { esc } from './html.mjs';
+
+const shapes = JSON.parse(fs.readFileSync(new URL('../public/icons.json', import.meta.url), 'utf8'));
+const layer = (l) => (l.s || []).map((d) => `<path d="${d}"/>`).join('') + (l.f || []).map((d) => `<path fill="currentColor" fill-rule="evenodd" stroke="none" d="${d}"/>`).join('');
+const ICONS = Object.fromEntries(Object.entries(shapes).map(([k, v]) => [k, (v.q ? `<g opacity="0.35">${layer(v.q)}</g>` : '') + layer(v.p)]));
+export const ico = (k, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
+
+export const opens = (id) => (id ? ` popovertarget="${id}"` : '');
+export const status = (s) => (s ? `<span class="status status-${s.state === 'tentative' ? 'maybe' : s.state} text-label">${esc(s.text)}</span>` : '');
+export const notice = (icon, title, text) => `<div class="notice">${ico(icon)}<div><p class="text-strong">${esc(title)}</p><p class="text-body">${esc(text)}</p></div></div>`;
+export const result = (text) => (text ? `<div class="notice notice-plain" role="status"><p class="text-label">${esc(text)}</p></div>` : '');
+export const section = (title, body) => `<section class="section"><h2 class="text-heading section-head">${esc(title)}</h2>${body}</section>`;
+export const rows = (list) => `<ul class="rows">${list.join('')}</ul>`;
+
+export function row({ icon, title, sub = '', side = '', cls = '', drawer, href }) {
+  const inner = `${icon ? ico(icon, icon === 'clash' ? 'icon-accent' : '') : ''}<span class="row-main"><span class="${icon ? 'agenda-title ' : ''}text-strong">${esc(title)}</span>${sub}</span><span class="row-side text-label${icon ? ' soft' : ''}">${esc(side)}</span>`;
+  if (drawer) return `<li><button type="button" class="row ${cls}"${opens(drawer)}>${inner}${ico('open', 'icon-open')}</button></li>`;
+  if (href) return `<li><a class="row ${cls}" href="${esc(href)}">${inner}${ico('open', 'icon-open')}</a></li>`;
+  return `<li class="row ${cls}">${inner}</li>`;
+}
+
+export const drawer = (id, title, sub, body) => `<div class="drawer screen" role="dialog" aria-label="${esc(title)}" popover id="${id}"><header class="drawer-head"><div><h2 class="text-heading">${esc(title)}</h2><p class="text-label soft">${esc(sub)}</p></div><button type="button" class="drawer-close" aria-label="Close" popovertarget="${id}" popovertargetaction="hide"><span>${ico('close')}</span></button></header>${body}</div>`;
+
+export function navbar(here, withAccounts) {
+  const places = [['/', 'today', 'Today'], ['/calendar', 'calendar', 'Calendar'], ...(withAccounts ? [['/accounts', 'account', 'Accounts']] : [])];
+  return `<nav class="navbar text-note" aria-label="Main">${places.map(([to, icon, name]) => `<a href="${to}"${to === here ? ' aria-current="page"' : ''}>${ico(icon)}${name}</a>`).join('')}</nav>`;
+}
+
+// steps: { time, icon, title, sub, state: 'past' | 'now', over, drawer }. Without an icon it is a free stretch.
+export function dayLine(steps) {
+  return `<ol class="dayline">${steps.map((s) => {
+    const cls = `step${s.icon ? '' : ' step-free'}${s.state ? ` step-${s.state}` : ''}`;
+    const inner = `<span class="step-time text-label">${s.time}</span><span class="step-mark">${s.icon ? ico(s.icon, s.icon === 'clash' ? 'icon-accent' : '') : '<span class="step-dot"></span>'}</span><span class="step-main"><span class="${s.icon ? 'text-strong' : 'text-label'}">${esc(s.title)}</span>${s.sub ? `<span class="text-label ${s.over ? 'over' : 'soft'}">${esc(s.sub)}</span>` : ''}</span>`;
+    return s.drawer ? `<li><button type="button" class="${cls} step-open"${opens(s.drawer)}>${inner}${ico('open', 'icon-open')}</button></li>` : `<li class="${cls}">${inner}</li>`;
+  }).join('')}</ol>`;
+}
+
+const clock = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+const hour = (min) => (min % 60 ? clock(min) : String(min / 60));
+// Minutes of the day -> quarter hours from the top. Every event stays at least one quarter high.
+const place = (b, range) => {
+  const at = Math.max(0, Math.floor((b.from - range.from) / 15));
+  return [at, Math.max(at + 1, Math.min(Math.ceil((b.to - range.from) / 15), (range.to - range.from) / 15))];
+};
+// The hours at the side. A full hour too close to an edge of the overlap makes room for it.
+function axis(range, step, edges) {
+  const q = (min) => Math.round((min - range.from) / 15);
+  const inside = edges.filter((m) => m >= range.from && m <= range.to);
+  const hours = [];
+  for (let m = Math.ceil(range.from / 60) * 60; m <= range.to; m += step) hours.push(m);
+  return hours.map((m) => `<span class="at-${q(m)}${inside.some((x) => Math.abs(x - m) < 30) ? ' plain' : ''}">${m / 60}</span>`).join('')
+    + inside.map((m) => `<span class="at-${q(m)} over${m % 60 ? ' part' : ''}">${hour(m)}</span>`).join('');
+}
+const STYLE = { strength: 'training', competition: 'training' }; // same block, own icon
+// blocks: { from, to, kind, title, time } in minutes of the day.
+function block(b, range) {
+  if (b.to <= range.from || b.from >= range.to) return '';
+  const [at, to] = place(b, range);
+  return `<span class="block block-${STYLE[b.kind] || b.kind}${to - at < 4 ? ' block-short' : ''} text-note at-${at} to-${to}">${ico(b.kind)}<span class="block-text"><b>${esc(b.title)}</b><small>${esc(b.time)}</small></span></span>`;
+}
+
+// All days show the same hours: 8 to 18, longer if needed, 16 at most. `must` (the overlap) is always inside.
+export function hoursOf(blocks, must, from = 8, to = 18) {
+  const range = { from: Math.min(from * 60, ...blocks.map((b) => Math.floor(b.from / 60) * 60)), to: Math.max(to * 60, ...blocks.map((b) => Math.ceil(b.to / 60) * 60)) };
+  if (range.to - range.from > 960) range.to = range.from + 960;
+  if (must && must.to > range.to) { range.to = Math.ceil(must.to / 60) * 60; range.from = range.to - 960; }
+  return range;
+}
+
+// days: { short, long, sub, subLong, clash, blocks }
+export function board(id, days, { open, range, over, choose }) {
+  const lines = [];
+  for (let m = range.from; m <= range.to; m += 120) lines.push(`<i class="at-${(m - range.from) / 15}"></i>`);
+  const band = over && place(over, range);
+  return `<fieldset class="board${choose ? ' board-choose' : ''}"><legend class="hide">Days</legend><div class="board-axis text-note" aria-hidden="true">${axis(range, 120, over ? [over.from, over.to] : [])}</div>
+    <div class="board-lines" aria-hidden="true">${lines.join('')}</div>${band ? `<div class="board-band" aria-hidden="true"><i class="at-${band[0]} to-${band[1]}"></i></div>` : ''}
+    ${days.map((d, i) => `<div class="day${d.clash ? ' day-clash' : ''}"><input class="pick-${i}" type="radio" form="" name="${id}" id="${id}-${i}"${i === open ? ' checked' : ''}><label for="${id}-${i}"><span class="text-strong"><span class="short">${esc(d.short)}</span><span class="long">${esc(d.long)}</span></span><span class="text-label${d.clash ? ' over' : ''}"><span class="short">${esc(d.sub)}</span><span class="long">${esc(d.subLong)}</span></span></label><label class="day-hours-label" for="${id}-${i}"><span class="day-hours">${d.blocks.map((b) => block(b, range)).join('')}<span class="at-${(range.to - range.from) / 15 - 1} to-${(range.to - range.from) / 15}"></span></span></label></div>`).join('')}</fieldset>`;
+}
+
+// The hours of the overlap, cut out of the board: four at most.
+export function peek({ day, words, blocks, over, drawer: id }) {
+  const range = { from: Math.floor(Math.min(...blocks.map((b) => b.from)) / 15) * 15, to: Math.ceil(Math.max(...blocks.map((b) => b.to)) / 15) * 15 };
+  if (range.to - range.from > 240) { range.from = Math.max(range.from, Math.floor((over.from - 60) / 15) * 15); range.to = Math.min(range.to, range.from + 240); }
+  const [at, to] = place(over, range);
+  return `<button type="button" class="peek"${opens(id)}><span class="peek-head"><span class="text-strong">${esc(day)}</span><span class="text-label over">${esc(words)}</span>${ico('open', 'icon-open')}</span><span class="peek-hours"><span class="board-axis text-note" aria-hidden="true">${axis(range, 60, [over.from, over.to])}</span><span class="peek-band" aria-hidden="true"><i class="at-${at} to-${to}"></i></span><span class="day-hours">${blocks.map((b) => block(b, range)).join('')}</span></span></button>`;
+}

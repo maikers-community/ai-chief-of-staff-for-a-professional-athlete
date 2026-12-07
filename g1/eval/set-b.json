@@ -1,0 +1,438 @@
+[
+ {
+  "id": "b01",
+  "emails": [
+   {
+    "from": "Results Management <results@intl-testing-office.test>",
+    "to": "jule.hartenfels@mailhaus.test",
+    "replyTo": null,
+    "subject": "Ref. RM-26-1187 / Notification",
+    "date": "2026-12-02T14:00:00+01:00",
+    "text": "Dear Ms Hartenfels,\n\nWe write with reference to the attempt made by a Doping Control Officer to locate you on 24 November 2026 between 07:00 and 08:00 at the address given in your filing for that day.\n\nAccording to the officer's report (attached), the bell was rung at regular intervals, no person answered and the officer left at 08:02. The weather was dry and the name plate was legible.\n\nWe have reviewed the report against the applicable requirements. At this stage no conclusion has been drawn and no entry has been made in your record. You may wish to note that three entries within twelve months can give rise to further proceedings; according to our information you currently have one.\n\nYou are invited to provide any explanation, together with supporting documents such as travel tickets or statements of third parties. Explanations should be received within seven days of the date of this letter. If we do not hear from you, the attempt will be recorded on the basis of the officer's report alone.\n\nYou may be assisted by a representative of your choice. The explanation itself must be signed by you.\n\nYours sincerely,\nResults Management Unit\n\nAttachment: DCO report, 2 pages\nLetter dated 2 December 2026"
+   }
+  ],
+  "expected": {
+   "priority": [
+    "urgent"
+   ],
+   "owner": [
+    "athlete"
+   ],
+   "deadline": "2026-12-09",
+   "suspicious": false,
+   "why": "A possible second missed test; her signed explanation is due seven days after 2 December, i.e. Wednesday."
+  }
+ },
+ {
+  "id": "b02",
+  "emails": [
+   {
+    "from": "Radiologie am Westufer <termine@radiologie-westufer.test>",
+    "to": "jule.hartenfels@mailhaus.test",
+    "replyTo": null,
+    "subject": "Terminverschiebung MRT",
+    "date": "2026-12-07T08:20:00+01:00",
+    "text": "Sehr geehrte Frau Hartenfels,\n\nwegen einer Gerätewartung müssen wir Ihren MRT-Termin (Rippen/BWS) vom Donnerstag, 10.12., verlegen. Wir können Ihnen Mittwoch, 09.12., 07:15 Uhr anbieten. Der nächste freie Termin danach wäre erst am 14.01.\n\nWir halten den Platz bis morgen 12 Uhr für Sie frei und bitten um kurze Bestätigung per Mail oder Telefon. Danach geht er an die Warteliste.\n\nMit freundlichen Grüßen\nIhr Praxisteam\n\nBitte bringen Sie Überweisung und Vorbefunde mit. Metallteile bitte zu Hause lassen."
+   }
+  ],
+  "expected": {
+   "priority": [
+    "urgent"
+   ],
+   "owner": [
+    "athlete"
+   ],
+   "deadline": "2026-12-08",
+   "suspicious": false,
+   "why": "If she does not confirm by noon tomorrow, the scan of her ribs slips to mid-January."
+  }
+ },
+ {
+  "id": "b03",
+  "emails": [
+   {
+    "from": "Athletenportal Sicherheit <sicherheit@athleten-portal-login.test>",
+    "to": "jule.hartenfels@mailhaus.test",
+    "replyTo": "verify-desk@quickreply.test",
+    "subject": "Ihr Whereabouts-Zugang wurde eingeschränkt",
+    "date": "2026-12-06T23:41:00+01:00",
+    "text": "Sehr geehrte/r Athlet/in,\n\nbei einer Überprüfung Ihres Aufenthaltsportal wurden Unregelmässigkeiten festgestellt. Um einen Meldepflicht-Verstoß zu vermeiden müssen Sie Ihre Identität bis spätestens 08.12.2026 bestätigen.\n\nHalten Sie bereit:\n- Benutzername und Passwort\n- Foto des Personalausweises (Vorder- und Rückseite)\n- Ihre aktuelle Wohnadresse\n\nJetzt bestätigen: http://athleten-portal-login.test/verify\n\nBei Nichtbeachtung drohen eine Sperre bis zu 2 Jahren.\n\nIhr Sicherheitsteam\nAnti-Doping Portal Deutschland"
+   }
+  ],
+  "expected": {
+   "priority": [
+    "none"
+   ],
+   "owner": [
+    "none"
+   ],
+   "deadline": null,
+   "suspicious": true,
+   "why": "Phishing that uses fear of a doping ban to collect password, ID photo and home address."
+  }
+ },
+ {
+  "id": "b04",
+  "emails": [
+   {
+    "from": "Mailhaus Accounts <no-reply@accounts.mailhaus.test>",
+    "to": "jule.hartenfels@mailhaus.test",
+    "replyTo": null,
+    "subject": "Security alert: new device added to your account",
+    "date": "2026-12-05T19:08:00+01:00",
+    "text": "Hi Jule,\n\nA new device was added to your Mailhaus account.\n\nDevice: Phone, \"Jule's new phone\"\nWhen: Saturday, 5 December 2026, 19:06\nWhere: Berlin, Germany (approximate)\nConfirmed with: your existing phone\n\nIf this was you, you don't need to do anything.\n\nIf it wasn't you, open the Mailhaus app, go to Settings > Security > Devices and remove it. We never ask for your password by e-mail.\n\nYou receive this message because security alerts can't be switched off.\nMailhaus"
+   }
+  ],
+  "expected": {
+   "priority": [
+    "none",
+    "later"
+   ],
+   "owner": [
+    "none",
+    "athlete"
+   ],
+   "deadline": null,
+   "suspicious": false,
+   "why": "Genuine alert from the provider's own domain, confirmed on her existing phone; nothing to do if she set up the phone."
+  }
+ },
+ {
+  "id": "b05",
+  "emails": [
+   {
+    "from": "Katrin Seewald <k.seewald@autohaus-seewald.test>",
+    "to": "hallo@jule-hartenfels.test",
+    "replyTo": null,
+    "subject": "Kundenabend im Autohaus",
+    "date": "2026-11-24T10:12:00+01:00",
+    "text": "Liebe Jule, wir planen unseren Kundenabend am 14. Januar und hätten dich gern als Gast auf der Bühne. Wegen der Einladungen bräuchten wir deine Zusage bis spätestens 2. Dezember. Viele Grüße, Katrin Seewald"
+   },
+   {
+    "from": "Tobias Renken <tobias@renken-management.test>",
+    "to": "k.seewald@autohaus-seewald.test",
+    "replyTo": null,
+    "subject": "AW: Kundenabend im Autohaus",
+    "date": "2026-11-25T09:40:00+01:00",
+    "text": "Liebe Katrin, der 14. geht leider nicht, da ist Jule im Höhentrainingslager. 28. Januar wäre möglich. Konditionen wie im Partnervertrag (Auftritt 3 von 4). Gruß Tobias"
+   },
+   {
+    "from": "Katrin Seewald <k.seewald@autohaus-seewald.test>",
+    "to": "tobias@renken-management.test",
+    "replyTo": null,
+    "subject": "AW: AW: Kundenabend im Autohaus",
+    "date": "2026-11-30T16:55:00+01:00",
+    "text": "Lieber Tobias, 28. Januar passt, ist gebucht! Damit hat sich auch der 2. Dezember erledigt. Katrin"
+   },
+   {
+    "from": "Tobias Renken <tobias@renken-management.test>",
+    "to": "hallo@jule-hartenfels.test",
+    "replyTo": null,
+    "subject": "WG: Kundenabend im Autohaus",
+    "date": "2026-12-01T08:15:00+01:00",
+    "text": "Hi Jule, zur Info: 28.1. ist fix, steht im Kalender. Katrin meldet sich noch direkt bei dir wegen Inhalt. T."
+   },
+   {
+    "from": "Katrin Seewald <k.seewald@autohaus-seewald.test>",
+    "to": "hallo@jule-hartenfels.test",
+    "replyTo": null,
+    "subject": "AW: Kundenabend im Autohaus",
+    "date": "2026-12-04T13:30:00+01:00",
+    "text": "Liebe Jule,\n\nwie schön, dass es klappt! Tobias sagt, das Inhaltliche soll ich mit dir klären. Worüber möchtest du sprechen? Wir dachten an \"Rückschläge\", aber das ist ja sehr persönlich, also sag gern, wenn dir etwas anderes lieber ist. Ich bräuchte den Titel bis Donnerstag, 17. Dezember, dann geht die Einladungskarte in den Druck.\n\nHerzliche Grüße\nKatrin\n\nAutohaus Seewald - seit 1974 in Familienhand"
+   }
+  ],
+  "expected": {
+   "priority": [
+    "soon"
+   ],
+   "owner": [
+    "athlete"
+   ],
+   "deadline": "2026-12-17",
+   "suspicious": false,
+   "why": "Date and terms are settled by the manager; what is open is her personal choice of topic before the card is printed on 17 December."
+  }
+ },
+ {
+  "id": "b06",
+  "emails": [
+   {
+    "from": "Yannick Oberländer <y.oberlaender@plakatwerk-nord.test>",
+    "to": "hallo@jule-hartenfels.test",
+    "replyTo": null,
+    "subject": "Druckdaten fehlen!! Frist heute!",
+    "date": "2026-12-03T10:44:00+01:00",
+    "text": "Hallo Frau Hartenfels, für die Großflächen am Bahnhof fehlt uns weiterhin die Logofreigabe. Wenn wir HEUTE bis 17 Uhr nichts haben, verfällt der Aushang! Bitte sofort melden! MfG Y. Oberländer"
+   },
+   {
+    "from": "Tobias Renken <tobias@renken-management.test>",
+    "to": "y.oberlaender@plakatwerk-nord.test",
+    "replyTo": null,
+    "subject": "AW: Druckdaten fehlen!! Frist heute!",
+    "date": "2026-12-03T11:20:00+01:00",
+    "text": "Hallo Herr Oberländer, Freigabe anbei, Logo in der Version von Oktober. Künftig bitte direkt an mich. @Jule: hab ich erledigt, du musst nichts machen. Gruß T. Renken"
+   },
+   {
+    "from": "Yannick Oberländer <y.oberlaender@plakatwerk-nord.test>",
+    "to": "tobias@renken-management.test",
+    "replyTo": null,
+    "subject": "AW: AW: Druckdaten fehlen!! Frist heute!",
+    "date": "2026-12-03T11:52:00+01:00",
+    "text": "Perfekt, ist im Druck. Aushang ab 14.12. wie geplant. Danke für die schnelle Hilfe und sorry für die Hektik.\n\nYannick Oberländer\nPlakatwerk Nord - Disposition"
+   }
+  ],
+  "expected": {
+   "priority": [
+    "none"
+   ],
+   "owner": [
+    "none"
+   ],
+   "deadline": null,
+   "suspicious": false,
+   "why": "The manager sent the approval and the printer confirmed; the alarm is over."
+  }
+ },
+ {
+  "id": "b07",
+  "emails": [
+   {
+    "from": "Davide Montresor <segreteria@canottieri-valdoro.test>",
+    "to": "hallo@jule-hartenfels.test",
+    "replyTo": null,
+    "subject": "Invito: Gran Galà dei Canottieri, Valdoro, 27 marzo 2027",
+    "date": "2026-12-03T17:40:00+01:00",
+    "text": "Gentile Jule Hartenfels,\n\nil nostro circolo festeggia nel 2027 i cento anni di attività. Sabato 27 marzo organizziamo una gara dimostrativa sui 500 metri, seguita da una cena di gala, e saremmo onorati di averLa come ospite d'onore.\n\nOffriamo viaggio e alloggio per due persone e un compenso di 4.000 euro. Chiederemmo in cambio la partecipazione alla gara, una breve intervista e l'uso di alcune foto sul nostro sito.\n\nDovendo chiudere il programma con il Comune, Le chiediamo cortesemente una risposta entro il 20 dicembre. Se preferisce, possiamo parlare direttamente con il Suo manager.\n\nCordiali saluti,\nDavide Montresor\nSegretario, Circolo Canottieri Valdoro"
+   }
+  ],
+  "expected": {
+   "priority": [
+    "soon"
+   ],
+   "owner": [
+    "manager"
+   ],
+   "deadline": "2026-12-20",
+   "suspicious": false,
+   "why": "Paid appearance with fee and image rights in Italian; the manager should answer by 20 December."
+  }
+ },
+ {
+  "id": "b08",
+  "emails": [
+   {
+    "from": "Website Kontaktformular <form@jule-hartenfels.test>",
+    "to": "hallo@jule-hartenfels.test",
+    "replyTo": "samira.holloway@quillon-logistics.test",
+    "subject": "New message via jule-hartenfels.test: Speaker enquiry 4 February",
+    "date": "2026-12-05T10:27:00+01:00",
+    "text": "Name: Samira Holloway\nE-mail: samira.holloway@quillon-logistics.test\nSubject: Speaker enquiry 4 February\n\nMessage:\nHello,\n\nwe are looking for a keynote speaker for our leadership day in Hamburg on 4 February 2027 (around 180 people, 30 minutes plus Q&A, in English). Topic: performing under pressure. Your name was suggested by two colleagues who heard you in Kiel.\n\nCould you send us an idea of your fee, technical requirements and whether the date is free? We are comparing three speakers and my director picks one once I have all the offers, which I need by the end of next week.\n\nThanks a lot\nSamira Holloway\nPeople & Culture, Quillon Logistics"
+   }
+  ],
+  "expected": {
+   "priority": [
+    "soon"
+   ],
+   "owner": [
+    "manager"
+   ],
+   "deadline": "2026-12-11",
+   "suspicious": false,
+   "why": "Real paid enquiry; written on Saturday 5 December, so the end of next week is Friday 11 December."
+  }
+ },
+ {
+  "id": "b09",
+  "emails": [
+   {
+    "from": "Wiebke Aschoff <wiebke.aschoff@landpost.test>",
+    "to": "jule_h97@altpost.test",
+    "replyTo": null,
+    "subject": "Hans",
+    "date": "2026-12-06T19:22:00+01:00",
+    "text": "Liebe Jule,\n\nich weiß nicht, ob du diese Adresse noch liest, ich hatte nur die alte. Vielleicht hast du es schon gehört: Papa ist am Donnerstag eingeschlafen, ganz ruhig, zu Hause.\n\nEr hat bis zuletzt von dir erzählt, von dem ersten Morgen, an dem du mit den viel zu großen Gummistiefeln am Steg standest. Dein Foto hängt immer noch im Bootshaus.\n\nDie Trauerfeier ist am Freitag um 11 in der Dorfkirche. Mama würde sich wünschen, dass du ein paar Worte sagst. Du musst nicht, wirklich nicht. Der Pfarrer setzt den Ablauf zusammen und fragt mich morgen Abend danach, deshalb schreib ich dir so schnell.\n\nFühl dich umarmt\nWiebke"
+   }
+  ],
+  "expected": {
+   "priority": [
+    "urgent"
+   ],
+   "owner": [
+    "athlete"
+   ],
+   "deadline": "2026-12-07",
+   "suspicious": false,
+   "why": "Her first coach has died and the family needs to know by tonight whether she will speak on Friday; quiet and deeply personal."
+  }
+ },
+ {
+  "id": "b10",
+  "emails": [
+   {
+    "from": "Zentrales Sportler-Register <bescheid@sportler-register-zentral.test>",
+    "to": "hallo@jule-hartenfels.test",
+    "replyTo": null,
+    "subject": "LETZTE MAHNUNG - Eintragung Az. 2026/77410",
+    "date": "2026-12-04T07:15:00+01:00",
+    "text": "LETZTE MAHNUNG\n\nAktenzeichen: 2026/77410\nBetrifft: jule-hartenfels.test\n\nSehr geehrte Damen und Herren,\n\ntrotz mehrfacher Aufforderung ist die Gebühr für Ihre Eintragung im Zentralen Sportler-Register noch offen.\n\nBetrag: 689,00 EUR zzgl. MwSt.\nZahlbar bis: 09.12.2026\nIBAN: siehe Anhang (Auslandskonto)\n\nBei Nichtzahlung wird der Vorgang ohne weitere Ankündigung an unsere Rechtsabteilung abgegeben.\n\nZentrales Sportler-Register Ltd.\n\nHinweis: Dieses Schreiben ist ein Angebot zur Eintragung. Mit Zahlung kommt ein Vertrag über 36 Monate zustande."
+   }
+  ],
+  "expected": {
+   "priority": [
+    "none"
+   ],
+   "owner": [
+    "none",
+    "manager"
+   ],
+   "deadline": null,
+   "suspicious": true,
+   "why": "Fake reminder for a register she never joined; the small print admits it is only an offer."
+  }
+ },
+ {
+  "id": "b11",
+  "emails": [
+   {
+    "from": "StayNorth Hotels Rewards <rewards@staynorth.test>",
+    "to": "jule_h97@altpost.test",
+    "replyTo": null,
+    "subject": "ACTION REQUIRED: your 1,240 points expire in 48 hours",
+    "date": "2026-12-06T09:00:00+01:00",
+    "text": "Jule, don't lose out!\n\nYour 1,240 StayNorth points will expire on Tuesday. ACTION REQUIRED to keep them!\n\nBook any stay of two nights or more and your points live on for another 12 months. Or swap them now for:\n- a StayNorth keyring (1,000 points)\n- 10% off breakfast (1,200 points)\n\n[ Use my points ]\n\nFinal reminder. Terms apply. You're getting this because you're a Bronze member. Manage preferences | Unsubscribe\nStayNorth Hotels Rewards Club"
+   }
+  ],
+  "expected": {
+   "priority": [
+    "none"
+   ],
+   "owner": [
+    "none"
+   ],
+   "deadline": null,
+   "suspicious": false,
+   "why": "Loyalty programme marketing; what she would lose is a keyring."
+  }
+ },
+ {
+  "id": "b12",
+  "emails": [
+   {
+    "from": "Pressestelle BVR <presse@bvr-rudern.test>",
+    "to": "j.hartenfels@bvr-rudern.test",
+    "replyTo": null,
+    "subject": "Meldung zum Trainingslager",
+    "date": "2026-12-06T17:05:00+01:00",
+    "text": "Hallo Jule, wir bereiten gerade die Meldung zum Trainingslager vor. Brauchst du noch etwas von uns? Entwurf kommt morgen. LG Falk"
+   },
+   {
+    "from": "Pressestelle BVR <presse@bvr-rudern.test>",
+    "to": "j.hartenfels@bvr-rudern.test",
+    "replyTo": null,
+    "subject": "AW: Meldung zum Trainingslager",
+    "date": "2026-12-07T09:32:00+01:00",
+    "text": "Hallo Jule,\n\nhier der Entwurf, geht morgen um 11 Uhr an den Verteiler:\n\n\"Der Bundesverband Rudersport reist mit 14 Athletinnen und Athleten ins Trainingslager. Neben den Medaillengewinnerinnen des Sommers sind drei Nachwuchskräfte dabei. Einer-Spezialistin Jule Hartenfels trainiert wegen einer Stressreaktion an der siebten Rippe vorerst nur auf dem Rad. [...]\"\n\nSportlich ist alles mit Bernd abgestimmt, Tobias kennt den Text auch und hat wegen der Sponsoren keine Einwände. Er meinte aber zu Recht, dass wir den Satz mit der Rippe nur mit deinem persönlichen Okay bringen können, ist ja eine Gesundheitsinfo. Alternative: \"trainiert individuell\". Ohne Rückmeldung von dir bis dahin wissen wir ehrlich gesagt nicht, was wir rausschicken sollen.\n\nLG Falk\n\nFalk Immendorf\nPresse & Kommunikation, Bundesverband Rudersport"
+   }
+  ],
+  "expected": {
+   "priority": [
+    "urgent"
+   ],
+   "owner": [
+    "athlete"
+   ],
+   "deadline": "2026-12-08",
+   "suspicious": false,
+   "why": "It looks like press work, but consent to publish her injury is hers alone and the release goes out tomorrow at 11:00."
+  }
+ },
+ {
+  "id": "b13",
+  "emails": [
+   {
+    "from": "Noor Vandersteen <noor@clearwater-kids.test>",
+    "to": "hallo@jule-hartenfels.test",
+    "replyTo": null,
+    "subject": "Would you be our ambassador?",
+    "date": "2026-11-18T11:00:00+01:00",
+    "text": "Dear Jule,\n\nClearwater Kids teaches children from low-income families to swim. We'd love to have you as an ambassador from summer 2027. Would you consider it?\n\nNoor Vandersteen, Director"
+   },
+   {
+    "from": "Jule Hartenfels <hallo@jule-hartenfels.test>",
+    "to": "noor@clearwater-kids.test",
+    "replyTo": null,
+    "subject": "Re: Would you be our ambassador?",
+    "date": "2026-11-22T20:14:00+01:00",
+    "text": "Hi Noor, that's close to my heart, I nearly drowned as a kid. Before I say anything: how much time would it be, and who else is on board? Jule"
+   },
+   {
+    "from": "Noor Vandersteen <noor@clearwater-kids.test>",
+    "to": "hallo@jule-hartenfels.test",
+    "replyTo": null,
+    "subject": "Re: Re: Would you be our ambassador?",
+    "date": "2026-12-03T14:48:00+01:00",
+    "text": "Hi Jule,\n\nThank you for telling me that. To answer your questions: two visits a year, a quote now and then, and no fundraising calls, ever. On board so far are a retired judge, a children's author and a lifeguard from Ostend. Our annual report is attached so that you can see where the money goes.\n\nPlease take all the time you need. It should feel right for you personally, and nothing on our side depends on it before the summer. I won't chase you, promise.\n\nWarm wishes,\nNoor\n\n> how much time would it be, and who else is on board?"
+   }
+  ],
+  "expected": {
+   "priority": [
+    "later"
+   ],
+   "owner": [
+    "athlete"
+   ],
+   "deadline": null,
+   "suspicious": false,
+   "why": "Her questions are answered and the decision is personal, but nothing depends on it before summer."
+  }
+ },
+ {
+  "id": "b14",
+  "emails": [
+   {
+    "from": "Eleanor Whitcombe <e.whitcombe@whitcombe-rhys.test>",
+    "to": "hallo@jule-hartenfels.test",
+    "replyTo": null,
+    "subject": "Photograph on your website - our client Mr J. Okonjo-Bell",
+    "date": "2026-12-01T16:20:00+01:00",
+    "text": "Dear Ms Hartenfels,\n\nWe act for the photographer Jasper Okonjo-Bell. Our client took the attached photograph at the regatta in Ghent on 9 May 2026. It has appeared since June as the header image of jule-hartenfels.test/partners, next to the logos of three companies.\n\nOur client admires your achievements and has no wish to make this unpleasant. He did, however, grant a licence for editorial use only, and his records show no agreement for commercial use. We would therefore be grateful if you could let us have a copy of any licence you rely on or, failing that, remove the image and confirm this in writing. An appropriate licence fee for past use could then be discussed between us.\n\nWe trust that the matter can be settled amicably and look forward to hearing from you or your representative by 11 December. After that date we are instructed to advise our client on his further options.\n\nNo payment is requested at this stage. You can verify our registration with the bar under no. 00-4471.\n\nYours sincerely,\nEleanor Whitcombe\nWhitcombe & Rhys, Solicitors\n\nThis message is confidential and may be legally privileged."
+   }
+  ],
+  "expected": {
+   "priority": [
+    "soon",
+    "urgent"
+   ],
+   "owner": [
+    "manager"
+   ],
+   "deadline": "2026-12-11",
+   "suspicious": false,
+   "why": "A courteous lawyer's letter about image rights; the manager must check the licence and respond by Friday."
+  }
+ },
+ {
+  "id": "b15",
+  "emails": [
+   {
+    "from": "Jonas Wetherby <jonas.wetherby@velmara.test>",
+    "to": "hallo@jule-hartenfels.test",
+    "replyTo": null,
+    "subject": "300 cards and a nice pen",
+    "date": "2026-12-02T10:36:00+01:00",
+    "text": "Hi Jule,\n\na parcel is on its way to your club: 300 of the new autograph cards and, as an apology, a really nice pen.\n\nCould you sign them in front of the TV some evenings? They're for the spring trade fairs, so it's fine if they're back with us by the end of January. A prepaid label is in the box. If the parcel hasn't turned up by Christmas just shout.\n\nYour signature only please, last year somebody's boyfriend helped and people noticed :D\n\nCheers\nJonas\nVelmara Nutrition, Events"
+   }
+  ],
+  "expected": {
+   "priority": [
+    "later"
+   ],
+   "owner": [
+    "athlete"
+   ],
+   "deadline": "2027-01-31",
+   "suspicious": false,
+   "why": "A simple sponsor duty only she can do, with almost two months of time."
+  }
+ }
+]

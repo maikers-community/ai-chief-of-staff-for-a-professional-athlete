@@ -1,0 +1,19 @@
+# Public repository: only what is listed here is uploaded.
+/*
+!/.gitignore
+!/.github/
+!/g1/
+!/design/
+node_modules/
+__pycache__/
+.DS_Store
+.env
+.env.*
+!.env.example
+*.tokens*
+*.log
+/g1/data/state.json*
+/g1/data/tokens.json*
+/g1/data/archive/
+/g1/visual/out/
+/g1/visual/out-live/

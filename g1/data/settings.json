@@ -1,0 +1,23 @@
+{
+  "timeZone": "Europe/Berlin",
+  "protectedWords": [
+    "training",
+    "recovery",
+    "regeneration",
+    "race",
+    "wettkampf",
+    "competition"
+  ],
+  "meetingHours": {
+    "from": "09:00",
+    "to": "18:00"
+  },
+  "bufferMinutes": 30,
+  "whereaboutsReminder": true,
+  "ownAddresses": [
+    "mara@maratestfeld.test",
+    "mara.testfeld@verband.test",
+    "mara.private@mail.test"
+  ],
+  "briefMinutesBefore": 60
+}

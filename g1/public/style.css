@@ -1,0 +1,31 @@
+/* Only what the app adds to design.css. */
+body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;margin:0;background:var(--ground);color:var(--ink)}
+main.screen{flex:1;box-sizing:border-box;width:100%;max-width:480px;margin:0 auto;padding-bottom:var(--space-40)}
+.navbar{box-sizing:border-box;width:100%;max-width:480px;margin:0 auto}
+[hidden]{display:none!important}
+button{font-family:inherit}
+a.row{text-decoration:none}
+a.row:active{opacity:.5}
+h1,h2,.row-main,.block-text,.break{overflow-wrap:anywhere}
+/* A button in the sentence is a box of its own, so a long German title has to break inside it */
+button.fact{max-width:100%;overflow-wrap:anywhere;text-align:start}
+.live:empty{position:absolute}
+.today-peek{margin-top:var(--space-24)}
+.all-day{margin-bottom:var(--space-16)}
+.day:has(>input:checked)>input+label>span{max-width:calc(100% + 4px);width:calc(100% + 4px);overflow:hidden;text-overflow:ellipsis}
+.week{margin-top:var(--space-8)}
+.notice{margin-block:var(--space-8) var(--space-16)}
+.stack>.notice{margin:0}
+.clash>.btn-quiet{margin-top:var(--space-8)}
+.links{display:flex;flex-wrap:wrap;gap:0 var(--space-24)}
+.inline-icon{display:inline-flex;align-items:center;gap:var(--space-8)}
+.point blockquote .source-link,.goal-source blockquote .source-link{display:flex;color:var(--ink-soft)}
+.brief-old{margin-bottom:var(--space-40)}
+/* An overlap that starts at 15:30 needs more room than a full hour */
+.board-axis .part{justify-self:end;padding-right:var(--space-4);white-space:nowrap}
+.peek .board-axis .plain{display:none}
+.single-head{display:grid;gap:var(--space-4);margin-bottom:var(--space-24)}
+.single-end{margin-top:var(--space-40)}
+.login{display:grid;gap:var(--space-16);padding-top:var(--space-40)}
+.field{box-sizing:border-box;width:100%;min-height:50px;padding:var(--space-8) var(--space-16);border:1px solid var(--edge);border-radius:var(--radius-control);background:var(--ground);color:var(--ink)}
+.fold>summary{display:flex;align-items:center;min-height:var(--tap);cursor:pointer}

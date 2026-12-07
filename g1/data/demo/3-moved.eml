@@ -1,0 +1,40 @@
+From: Petra Hahn <hahn@verband.test>
+To: mara.testfeld@verband.test
+Subject: Aktualisiert: Kadergespräch
+Date: Mon, 07 Dec 2026 11:00:00 +0100
+Message-ID: <c3@sample.test>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="G1BOUNDARY"
+
+--G1BOUNDARY
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Liebe Mara,
+
+das Kadergespräch ist jetzt am Donnerstag, 17. Dezember, um 11:00 Uhr. Bitte sag kurz zu.
+
+Viele Grüße
+Petra Hahn
+
+--G1BOUNDARY
+Content-Type: text/calendar; charset=utf-8; method=REQUEST
+Content-Transfer-Encoding: 8bit
+
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//G1 sample//EN
+METHOD:REQUEST
+BEGIN:VEVENT
+UID:f-kader@verband.test
+DTSTAMP:20261207T100000Z
+SEQUENCE:1
+SUMMARY:Kadergespräch
+DTSTART;TZID=W. Europe Standard Time:20261217T110000
+DTEND;TZID=W. Europe Standard Time:20261217T120000
+ORGANIZER;CN=Petra Hahn:mailto:hahn@verband.test
+LOCATION:Online
+END:VEVENT
+END:VCALENDAR
+
+--G1BOUNDARY--
