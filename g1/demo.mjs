@@ -3,11 +3,14 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import { useNone } from './lib/ai.mjs';
 import { openStore } from './lib/store.mjs';
 import { createWeb } from './lib/web.mjs';
 
 const secret = Object.keys(process.env).find((k) => /^(ANTHROPIC|TELEGRAM|GOOGLE|MICROSOFT|OUTLOOK)_/.test(k) && process.env[k]);
 if (secret) { console.error(`The demo runs without keys, but ${secret} is set.`); process.exit(1); }
+
+useNone(); // also when this computer has an AI login of its own
 
 const MAX = 200;
 const LIFE = 3 * 60 * 60_000;
@@ -36,6 +39,10 @@ const ALLOWED = /^\/(?:pick|action|goal|memory|countdown)(?:\/|$)/; // nothing t
 const port = Number(process.env.DEMO_PORT || 4300);
 http.createServer((req, res) => {
   const path = req.url.split('?')[0];
+  // "/pick/../ai" would pass the list below and then become "/ai".
+  let clean = null;
+  try { clean = new URL(req.url, 'http://local').pathname; } catch { /* not an address */ }
+  if (clean !== path) return res.writeHead(404).end('Not part of the demo');
   if (/^\/(?:login|app|go|connect|ticket|enter|welcome|ai|notifications|accounts|import|demo)(?:\/|$)/.test(path) || !['GET', 'POST'].includes(req.method) || (req.method === 'POST' && !ALLOWED.test(path))) return res.writeHead(404).end('Not part of the demo');
   if (/\.(css|js)$/.test(path)) return (visitors.values().next().value || visitor()).web.emit('request', req, res);
   const known = (req.headers.cookie || '').match(/(?:^|;\s*)visitor=([\w-]+)/)?.[1];

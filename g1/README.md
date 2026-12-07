@@ -140,7 +140,7 @@ These steps use fixed rules, not AI.
 
 ### Show it
 
-On the website, open **Calendar**, then **Demo** at the bottom. With a connected account, first press "Load sample inbox" to add the 14 sample emails. The other buttons deliver five sample emails in order: an invitation that clashes with training, the same one forwarded, a move, a camp in a new city, and a cancellation. "Start over" deletes all emails and drafts and reloads the samples; the Telegram pairing stays.
+On the website, open **Calendar**, then **Demo** at the bottom. With a connected account, first press "Load sample inbox" to add the 24 sample emails. The other buttons deliver five sample emails in order: an invitation that clashes with training, the same one forwarded, a move, a camp in a new city, and a cancellation. "Start over" deletes all emails and drafts and reloads the samples; the Telegram pairing stays.
 
 ## Countdowns
 
@@ -191,7 +191,7 @@ To show it, open the "Nordlauf call" on 9 December. One of its emails asks about
 
 ## Data
 
-- `data/inbox/` has 14 invented emails. All names and addresses are made up.
+- `data/inbox/` has 14 invented emails, which the tests also use. `data/inbox-more/` has ten more for the demo. All names and addresses are made up.
 - Import `.eml` or `.mbox` on the website under "Import emails".
 - `data/state.json` holds emails, drafts and the log. Stop the server and delete it to start again.
 

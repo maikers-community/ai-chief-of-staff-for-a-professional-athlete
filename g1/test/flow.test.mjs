@@ -333,9 +333,9 @@ test('website: closed without login, then save, pick and dismiss', async (t) => 
   // With a connected account the inbox starts empty: the button fills it once.
   Object.assign(store.data, { emails: {}, items: {}, actions: {} });
   assert.equal((await post('/demo/inbox', {}, cookie)).status, 403);
-  assert.match(await (await post('/demo/inbox', { csrf }, cookie)).text(), /14 sample emails loaded/);
+  assert.match(await (await post('/demo/inbox', { csrf }, cookie)).text(), /24 sample emails loaded/);
   assert.match(await (await post('/demo/inbox', { csrf }, cookie)).text(), /already here/);
-  assert.equal(Object.keys(store.data.emails).length, 14);
+  assert.equal(Object.keys(store.data.emails).length, 24);
   assert.match(await (await get('/calendar', cookie)).text(), /Nordlauf call[\s\S]{0,300}Meeting brief/);
   await post('/logout', { csrf }, cookie);
   assert.equal((await get('/', cookie)).status, 303);

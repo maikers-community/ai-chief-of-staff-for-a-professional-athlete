@@ -40,7 +40,7 @@ export function overlapSpan(e, clash) {
   return { start, end, with: main, words: !h ? `${m} min` : m ? `${h} h ${m} min` : h === 1 ? '1 hour' : `${h} hours` };
 }
 
-export function createScreens(store, { accounts }) {
+export function createScreens(store, { accounts, demo = false }) {
   const cal = () => store.data.cal || { events: {} };
   const emails = () => store.data.emails;
   const today = () => wallParts(Date.now()).day;
@@ -88,13 +88,17 @@ export function createScreens(store, { accounts }) {
   // The script builds the link when she taps, from the text as it is then. See /go in web.mjs.
   const writeLink = (a, to, text, choice = '', { cls = 'btn-main', label = `Open in ${to.app}` } = {}) => `<a class="btn ${cls} text-strong" href="/go" target="_blank" data-write="${text}" data-app="${to.app}" data-to="${esc(a.to)}" data-subject="${esc(a.subject)}" data-web="${esc(to.url)}"${choice && ` data-pick="${choice}"`}>${label}</a>`;
 
+  // Demo only: the sample emails are in no account, so the phone's own email app opens with the reply filled in.
+  const mailLink = (a, body, choice = '', cls = 'btn-main', label = 'Open in email app') => `<a class="btn ${cls} text-strong" href="${esc(`mailto:${encodeURIComponent(a.to).replace('%40', '@')}?subject=${encodeURIComponent(a.subject)}&body=${encodeURIComponent(body.replace(/\r?\n/g, '\r\n'))}`)}" data-open${choice && ` data-pick="${choice}"`}>${label}</a>`;
+  const DEMO_LINK = 'The address is invented, so a reply sent to it does not arrive.';
+
   function draft(a, body, id, choice = '') {
     const to = answerIn(a);
     const write = canWrite(to);
     return `<div class="draft"><p class="text-label soft">Reply to ${esc(a.to)}</p><p class="draft-text text-body" id="${id}">${esc(body)}</p>
-      <div class="btn-row">${write ? writeLink(a, to, id, choice) : ''}<button type="button" class="btn ${write ? '' : 'btn-main'} text-strong" data-copy="${id}"${choice && ` data-pick="${choice}"`}>Copy reply</button></div>
+      <div class="btn-row">${write ? writeLink(a, to, id, choice) : demo ? mailLink(a, body, choice) : ''}<button type="button" class="btn ${write || demo ? '' : 'btn-main'} text-strong" data-copy="${id}"${choice && ` data-pick="${choice}"`}>Copy reply</button></div>
       ${status(statusOf(a))}<p class="text-label live" role="status"></p>
-      ${!to ? `<p class="text-label soft">${NO_LINK}</p>` : write && to.account ? `<p class="text-label soft">Check that "From" is <strong>${esc(to.account)}</strong>. An answer from another account is not noticed here.</p>` : ''}</div>`;
+      ${!to ? `<p class="text-label soft">${demo ? DEMO_LINK : NO_LINK}</p>` : write && to.account ? `<p class="text-label soft">Check that "From" is <strong>${esc(to.account)}</strong>. An answer from another account is not noticed here.</p>` : ''}</div>`;
   }
   const dismissButton = '<button class="btn btn-quiet btn-wide text-strong" name="choice" value="dismiss" formnovalidate>Dismiss</button>';
 
@@ -128,7 +132,7 @@ export function createScreens(store, { accounts }) {
     const mine = days.findIndex((d) => d.mine);
     const asked = `<p class="text-body">${esc(e.title)} ${clash.every((c) => c.protected) ? `takes ${over.words} out of` : `overlaps for ${over.words} with`} ${esc(clash.map((c) => c.title).join(' and '))}. ${free.length ? `${free.map((d) => d.long).join(' and ')} ${free.length === 1 ? 'has' : 'have'} a free time.` : freeTimes(0)}</p>
       ${free.length ? `<label class="btn btn-main btn-wide text-strong" for="${id}-${first}">See ${days[first].long.slice(0, 3)} ${days[first].sub}</label>` : ''}
-      ${to ? eventLink(to, e, `Accept anyway in ${to.app}`, free.length ? 'btn-quiet' : 'btn-main', `o${a.options.findIndex((o) => o.response === 'accept')}`) : `<p class="text-label soft">${NO_LINK}</p>`}${clash.filter(canChange).map((c) => webLink(c.edit, `Move ${esc(c.title)} instead`, 'btn-quiet')).join('')}${status(statusOf(a))}<p class="text-label live" role="status"></p>`;
+      ${to ? eventLink(to, e, `Accept anyway in ${to.app}`, free.length ? 'btn-quiet' : 'btn-main', `o${a.options.findIndex((o) => o.response === 'accept')}`) : demo ? mailLink(a, a.options.find((o) => o.response === 'accept').body, `o${a.options.findIndex((o) => o.response === 'accept')}`, free.length ? 'btn-quiet' : 'btn-main', 'Accept anyway by email') : `<p class="text-label soft">${NO_LINK}</p>`}${clash.filter(canChange).map((c) => webLink(c.edit, `Move ${esc(c.title)} instead`, 'btn-quiet')).join('')}${status(statusOf(a))}<p class="text-label live" role="status"></p>`;
     return `<form class="clash" method="post" action="/action/${a.id}">${hidden(csrf, a, back)}
       ${board(id, days, { open: mine >= 0 ? mine : days.findIndex((d) => d.clash), range: hoursOf(days.flatMap((d) => d.blocks), band), over: band, choose: true })}
       ${days.map((d, n) => `<div class="panel panel-${n}">${d.clash ? asked : draft(a, d.o.body, `r-${a.id}-${d.i}`, `o${d.i}`)}</div>`).join('')}${dismissButton}</form>`;

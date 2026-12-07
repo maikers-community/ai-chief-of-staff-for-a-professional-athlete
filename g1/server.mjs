@@ -41,7 +41,7 @@ const clear = () => Object.assign(store.data, { emails: {}, items: {}, actions: 
 async function load() {
   if (accounts.anyActive()) { store.data.cal ||= { events: {}, read: [] }; return syncNow(); }
   seedCalendar(store);
-  if (!Object.keys(store.data.emails).length) await importPath(store, here('./data/inbox'));
+  if (!Object.keys(store.data.emails).length) for (const folder of ['inbox', 'inbox-more']) await importPath(store, here(`./data/${folder}`));
   return triage();
 }
 // For rehearsals. The Telegram pairing and connected accounts stay.

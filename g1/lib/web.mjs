@@ -43,7 +43,7 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
   const goPage = page('Opening your email app', `<div class="login" id="go"><h1 class="text-large">Opening…</h1><p class="text-body">If nothing happens, tap the first button.</p>
     <a class="btn btn-main btn-wide text-strong" data-compose hidden></a><a class="btn btn-wide text-strong" data-original hidden>Original email on the web</a><p class="text-label soft" data-after>After sending, go back to Telegram.</p></div>`);
 
-  const screens = createScreens(store, { accounts });
+  const screens = createScreens(store, { accounts, demo });
   const show = (title, { body, drawers, views }, here) => html(title, (demo ? DEMO_NOTE : '') + body, drawers, here ? navbar(here, Boolean(accounts), demo, views) : '');
   const setup = createSetup(store, { accounts, startAccount, changed });
   const extra = (s, here) => show(s.title, s, here);
@@ -52,7 +52,7 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
 
   const home = (csrf, note, countNote) => show('Today', screens.todayScreen(csrf, note, countNote), '/');
   const inbox = (csrf, note) => show('All emails', screens.inboxScreen(note, fold('Import emails', `<form class="stack" id="import" data-csrf="${csrf}"><label class="text-label soft" for="files">.eml or .mbox files. Invitations in them go to the calendar.</label><input class="text-label" id="files" name="files" type="file" accept=".eml,.mbox" multiple required><button class="btn btn-wide text-strong">Import</button><p class="text-label live" role="status"></p></form>`)), '/inbox');
-  const calendar = (csrf, note, query = new URLSearchParams()) => show('Calendar', screens.calendarScreen(csrf, query, note, fold('Demo', `${post('/demo/inbox', 'Load sample inbox (14 emails)', csrf, { busy: 'Sorting the emails. This takes about 20 seconds…' })}
+  const calendar = (csrf, note, query = new URLSearchParams()) => show('Calendar', screens.calendarScreen(csrf, query, note, fold('Demo', `${post('/demo/inbox', 'Load sample inbox (24 emails)', csrf, { busy: 'Sorting the emails. This takes about 20 seconds…' })}
       <p class="text-label soft">Each of these delivers one sample email.</p>${DEMO.map(([n, label]) => post(`/demo/${n}`, label, csrf)).join('')}
       <p class="text-label soft">${accounts?.anyActive() ? 'Starting over deletes all emails and drafts here and reads the accounts again.' : 'Starting over deletes all emails and drafts and reloads the samples.'}</p>${post('/demo/reset', 'Start over', csrf, { busy: 'Starting over…' })}`, 'demo')), '/calendar');
   const invitePage = (a, csrf, note) => show(store.data.cal.events[a.eventId].title, screens.invitePage(a, csrf, note));
@@ -196,7 +196,8 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
     }
     if (p === '/demo/reset') { await reset(); return send(200, calendar(session.csrf, 'Started over.')); }
     if (p === '/demo/inbox') {
-      const added = await importPath(store, fileURLToPath(new URL('../data/inbox', import.meta.url)));
+      const added = [];
+      for (const folder of ['inbox', 'inbox-more']) added.push(...await importPath(store, fileURLToPath(new URL(`../data/${folder}`, import.meta.url))));
       await triage();
       return send(200, inbox(session.csrf, added.length ? `${added.length} sample emails loaded.` : 'The sample emails are already here.'));
     }
