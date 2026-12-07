@@ -15,6 +15,7 @@ AI reads the language. Fixed rules run the calendar. She decides.
 - [`demo/`](demo/README.md): try it on your computer with invented data, without any account
 - `design/`: the design system
 - [`presentation/`](presentation/index.html): the slides of the 5-minute talk, in one HTML file. Download it and open it in a browser; the arrow keys change the slide
+- [`presentation/QA.md`](presentation/QA.md): the thinking behind it, as questions and answers
 
 All people, emails and calendars in this repository are invented. The prototype is for test accounts only.
 
