@@ -26,6 +26,19 @@ What the sentence already says is not repeated in the list. Without an overlap t
 **The sentence** says what matters in the period: "One overlap, on Thursday.", "Training camp from 11 to 17 January.", "Only training so far.", "No overlaps this week."
 
 Where the connected calendars were not read that far ahead, say so under the last known month. Do not show empty months as free.''',
+'Logo':'''A medal that is also the closure of a folder: the athlete, and everything kept in order for her. Two black straps and an orange disc, on white.
+
+It shows no sport on purpose: the athlete can come from any Olympic sport. Never use the Olympic rings or the look of a real medal.
+
+**Using it**
+- One version for every size, from 1024 down to 32px.
+- The straps are vertical and parallel. Spread apart they are only a medal; straight they are also the straps of a folder.
+- They run to the top edge, as if they came around the folder. Do not shorten them or add space above.
+- The file is a full white square. The phone and Telegram cut the corners, so do not round it first.
+- Always on white, in light and dark mode.
+- Do not turn it, recolour it or put it inside the interface. There, orange is only for overlaps, and the screens start with their title.
+
+**Files** in `design/logo/`: `app-icon.svg`, `apple-touch-icon.png` (180), `icon-192.png`, `icon-512.png`, `telegram-bot-640.png`, `favicon-32.png`.''',
 'Summary':'''The day in one sentence, at the top of the home screen. This is what people remember about the product.
 
 **Writing it**
@@ -219,7 +232,7 @@ Shapes tell them apart, not red and green. Open means unanswered, filled means a
 
 The current page has `aria-current="page"` and turns `ink`; the others are `ink-soft`. When Telegram opens a comparison, an email or a brief directly, leave the bar out and offer "Back to chat".''',
 }
-SUB={'TodayScreen':'Home, tap to open drawers','CalendarScreen':'Week, month and year','Summary':'The day in one sentence','DayLine':'A day without overlaps','Icon':'Icons instead of colours','ClashBoard':'The overlap, tap a day','ClashPeek':'The overlap on the home screen','Drawer':'Details only when opened','DecisionItem':'One matter to decide','ReplyDraft':'Copy, then reply in the original app','AgendaRow':'One line in the calendar','BriefPoint':'One point with its source','Countdown':'Days until a race or a camp','CountdownForm':'Add one from the calendar, or your own','Brief':'Before a meeting','Goal':'Suggested, hers, being written','Status':'Has she answered?','Button':'Main, normal, quiet','Notice':'Things to know now','NavBar':'Bottom navigation'}
+SUB={'Logo':'Home screen, Telegram, small','TodayScreen':'Home, tap to open drawers','CalendarScreen':'Week, month and year','Summary':'The day in one sentence','DayLine':'A day without overlaps','Icon':'Icons instead of colours','ClashBoard':'The overlap, tap a day','ClashPeek':'The overlap on the home screen','Drawer':'Details only when opened','DecisionItem':'One matter to decide','ReplyDraft':'Copy, then reply in the original app','AgendaRow':'One line in the calendar','BriefPoint':'One point with its source','Countdown':'Days until a race or a camp','CountdownForm':'Add one from the calendar, or your own','Brief':'Before a meeting','Goal':'Suggested, hers, being written','Status':'Has she answered?','Button':'Main, normal, quiet','Notice':'Things to know now','NavBar':'Bottom navigation'}
 README='''An AI chief of staff on the phone, for one professional athlete, used in Telegram and on the web. She often looks for less than a minute before or after training, so every screen gives the conclusion first and then one action.
 
 ## Principles
@@ -253,7 +266,7 @@ It follows iOS habits: system font, large title, thin separators, capsule button
 
 ## Icons
 
-Use the 16 icons under Icon: solid, mostly in two tones of one colour. New ones follow the same rules. No emoji. Status uses filled and open circles, always beside text. There is no logo: set the name in the system font at 700. Never use the Olympic rings or the marks of federations and brands.
+Use the 16 icons under Icon: solid, mostly in two tones of one colour. New ones follow the same rules. No emoji. Status uses filled and open circles, always beside text. The logo is under Logo; inside the interface, set the name in the system font at 700. Never use the Olympic rings or the marks of federations and brands.
 
 ## Telegram messages
 

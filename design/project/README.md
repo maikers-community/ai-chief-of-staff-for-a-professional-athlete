@@ -31,7 +31,7 @@ It follows iOS habits: system font, large title, thin separators, capsule button
 
 ## Icons
 
-Use the 16 icons under Icon: solid, mostly in two tones of one colour. New ones follow the same rules. No emoji. Status uses filled and open circles, always beside text. There is no logo: set the name in the system font at 700. Never use the Olympic rings or the marks of federations and brands.
+Use the 16 icons under Icon: solid, mostly in two tones of one colour. New ones follow the same rules. No emoji. Status uses filled and open circles, always beside text. The logo is under Logo; inside the interface, set the name in the system font at 700. Never use the Olympic rings or the marks of federations and brands.
 
 ## Telegram messages
 

@@ -256,6 +256,9 @@ comp('TodayScreen','Screens',1200,SUB['TodayScreen'],f'<div class="pair"><div da
 
 comp('CalendarScreen','Screens',1120,SUB['CalendarScreen'],f'{sprite(f'<div class="pair"><div data-theme="light">{calendar(1)}</div><div data-theme="dark">{calendar(2)}</div></div>')}{CAL_JS}',DOCS['CalendarScreen'],' width=820 page',style='.pair{display:grid;grid-template-columns:390px 390px;gap:40px}.pair>div{background:var(--ground)}.pair .drawer{width:390px;margin:0;left:0;right:auto}.pair>div+div .drawer{left:430px}')
 
+logo=lambda n,size,shape:f'<span class="logo logo-{shape}" style="width:{size}px;height:{size}px">'+(ROOT/'logo'/f'{n}.svg').read_text().strip()+'</span>'
+comp('Logo','Core',330,SUB['Logo'],f'<div class="screen"><div class="logos"><figure>{logo("app-icon",120,"ios")}<figcaption class="text-note">Home screen</figcaption></figure><figure>{logo("app-icon",96,"round")}<figcaption class="text-note">Telegram</figcaption></figure><figure>{logo("app-icon",32,"ios")}<figcaption class="text-note">Small</figcaption></figure></div></div>',DOCS['Logo'],style='.logos{display:flex;flex-wrap:wrap;align-items:flex-end;gap:32px;padding:24px 8px}.logos figure{display:grid;justify-items:center;gap:12px;margin:0}.logo{display:block;overflow:hidden;box-shadow:0 0 0 1px var(--line)}.logo svg{display:block;width:100%;height:100%}.logo-ios{border-radius:22.5%}.logo-round{border-radius:50%}')
+
 comp('Summary','Core',430,SUB['Summary'],f'''<div class="screen stack phone" style="gap:var(--space-40)">{SUM_CLASH}
 <p class="day-summary text-summary"><button type="button" class="fact">{ico("mail")}Nordlauf</button> needs a yes or no by <span class="fact">Wednesday</span>. One more can wait.</p>
 <p class="day-summary text-summary"><span class="fact">Nothing needs you</span> today. After {ico("training")}training, you are <span class="fact">free until 18:00</span>.</p></div>''',DOCS['Summary'])
@@ -306,8 +309,8 @@ html,body{{margin:0;background:var(--ground)}}.cover{{position:relative;width:96
 svg{{position:absolute;inset:0}}.infield{{fill:var(--fill)}}.rule{{fill:none;stroke:var(--ink);stroke-width:1.5}}.run,.clash{{fill:none;stroke-width:24;stroke-linecap:round}}.run{{stroke:var(--ink)}}.clash{{stroke:var(--accent)}}
 .name{{position:absolute;left:24px;bottom:56px;margin:0;font-size:96px;line-height:.95;font-weight:700;letter-spacing:-.04em}}.tag{{position:absolute;left:28px;bottom:24px;margin:0;font-size:14px;line-height:20px;color:var(--ink-soft)}}</style></head><body><div class="cover">
 <!-- blocks: fill infield r 160, one ink and one accent stretch; few blocks on purpose, the system is line work
-arrangement: one bend of a running track, bleeding off the right and bottom edges
-pattern: literal motif, lanes drawn as thin ink lines, like the day line
+arrangement: a round medal shape in one corner, bleeding off the right and bottom edges
+pattern: literal motif, thin ink rings around the medal
 scales: lane pitch 40 = space-40, infield 160 = 4 x space-40, stretch 24 = space-24 -->
 <svg width="960" height="320" viewBox="0 0 960 320" aria-hidden="true"><circle class="infield" cx="960" cy="320" r="160"/>{lanes}{arc(260,18,58,"run")}{arc(340,36,50,"clash")}</svg>
 <h1 class="name">Athlete<br>Agent</h1><p class="tag">She sees what needs her, and training stays clear.</p></div></body></html>''')
@@ -316,7 +319,7 @@ for k,v in ICONS.items():
     (ROOT/'icons').mkdir(exist_ok=True); (ROOT/'icons'/f'{k}.svg').write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{v}</svg>\n')
 
 w('README.md',README)
-w('design-system.json',json.dumps({'v':3,'layout':'files','createdOnFiles':{'v':1,'at':'2026-12-07T11:00:00Z'},'title':'Athlete Agent Design System','namespace':'AthleteAgent','libraries':[],'sections':{},'groups':[],'assetGroups':{},'blobs':{},'docs':{'readme':'project/README.md','sections':[]},'lastChange':{'by':'Claude','at':datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),'via':'Claude Code','note':'Black, white and grey in the iOS manner; Icons balanced to the same visual size; three levels with a drawer; accent only for overlaps'}},ensure_ascii=False,indent=1))
+w('design-system.json',json.dumps({'v':3,'layout':'files','createdOnFiles':{'v':1,'at':'2026-12-07T11:00:00Z'},'title':'Athlete Agent Design System','namespace':'AthleteAgent','libraries':[],'sections':{},'groups':[],'assetGroups':{},'blobs':{},'docs':{'readme':'project/README.md','sections':[]},'lastChange':{'by':'Claude','at':datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),'via':'Claude Code','note':'Black, white and grey in the iOS manner; Logo for the home screen and Telegram; three levels with a drawer; accent only for overlaps'}},ensure_ascii=False,indent=1))
 
 # Local check page
 bundle=(P/'components/bundle.css').read_text()
