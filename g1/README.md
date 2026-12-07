@@ -70,6 +70,8 @@ Without `PUBLIC_URL` the bot shows the times and replies in the chat instead.
 
 `lib/home.mjs` and `lib/countdown.mjs` decide what is shown, for the bot and the website. `lib/screens.mjs` and `lib/ui.mjs` turn it into pages. The look comes from `../design`: after a change there, run `npm run design` and restart.
 
+To move or delete her own training, she taps it and then **Change in Google Calendar**. The app itself never moves her events. The change arrives with the next sync, about a minute later, and an overlap that is gone disappears. Sample events have no such link.
+
 ## Connect accounts
 
 Optional. Use **test accounts only**. Without them, the app runs on sample data.

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { applyEvents, readIcs, settings, wallParts, wallToDate, yearWindow } from './calendar.mjs';
 import { calendarChanges } from './invites.mjs';
-import { gmailLink, outlookLink } from './links.mjs';
+import { calendarLink, gmailLink, outlookLink } from './links.mjs';
 import { importBuffer } from './mail.mjs';
 import { readSentAnswers, setAnswer } from './status.mjs';
 
@@ -183,11 +183,15 @@ export function createAccounts(store, { file, env = process.env, base, providers
     const found = [];
     const links = new Map();
     const series = new Map();
+    const own = new Map();
     if (p === 'google') {
       for (let page = ''; page !== undefined;) {
         const q = new URLSearchParams({ singleEvents: 'true', timeMin: from, timeMax: to, maxResults: 2500, ...(page && { pageToken: page }) });
         const r = await api(p, `${providers.google.api}/calendar/v3/calendars/primary/events?${q}`);
-        for (const e of r.items) if (e.recurringEventId) series.set(e.id, e.recurringEventId);
+        for (const e of r.items) {
+          if (e.recurringEventId) series.set(e.id, e.recurringEventId);
+          if (e.organizer?.self) own.set(e.id, calendarLink(e.htmlLink, saved.google.email));
+        }
         found.push(...r.items.filter((e) => e.status !== 'cancelled' && e.start && !e.extendedProperties?.private?.g1copy).map(fromGoogle));
         page = r.nextPageToken;
       }
@@ -214,6 +218,7 @@ export function createAccounts(store, { file, env = process.env, base, providers
     for (const e of Object.values(store.data.cal.events)) {
       if (links.get(e.remote?.[p])) e.open = links.get(e.remote[p]);
       if (series.get(e.remote?.[p])) e.series = series.get(e.remote[p]);
+      if (p === 'google') { const link = own.get(e.remote?.google); if (link && !e.typedByHand && !e.organizer) e.edit = link; else delete e.edit; }
     }
     return news(p, changes, { from, to });
   }

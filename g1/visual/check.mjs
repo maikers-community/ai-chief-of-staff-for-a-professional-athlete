@@ -16,7 +16,7 @@ import { createAuth } from '../lib/auth.mjs';
 import { addCountdown, countdownSuggestions } from '../lib/countdown.mjs';
 import { prepareBrief } from '../lib/brief.mjs';
 import { applyIcs } from '../lib/calendar.mjs';
-import { briefStatus, decisions, summaryOf } from '../lib/home.mjs';
+import { briefStatus, decisions, summaryOf, weekOf } from '../lib/home.mjs';
 import { esc } from '../lib/html.mjs';
 import { calendarChanges, seedCalendar, syncInvites } from '../lib/invites.mjs';
 import { importPath } from '../lib/mail.mjs';
@@ -58,6 +58,7 @@ async function scenarios() {
   await prepareBrief(overlap, event(overlap, 'Nordlauf call'), { useAi: false });
   const google = { app: 'Gmail', url: 'https://mail.google.com/mail/?authuser=x#all/1' };
   for (const m of Object.values(overlap.data.emails)) m.open = google;
+  for (const e of Object.values(overlap.data.cal.events)) if (e.origin === 'google' && !e.typedByHand) Object.assign(e, { edit: { app: 'Google Calendar', url: 'https://www.google.com/calendar/event?eid=x&authuser=x' }, ...(/training/i.test(e.title) && { series: 's' }) });
   const picked = await sample('inbox', 'demo/1-invitation.eml');
   const a = invitation(picked);
   pick(picked, a.id, a.version, 'o0');
@@ -93,6 +94,8 @@ function screensOf(name, store) {
   if (name === 'hard') list.push(['calendar-not-read', at('week', '2027-02-15')], ['calendar-half-read', at('month', '2027-02')]);
   const all = decisions(store);
   const drawers = all.slice(0, 3).map((d, i) => [`today-drawer-${i + 1}`, '/', opener(`m-${d.key}`)]);
+  const own = weekOf(store).days.find((d) => d.day === weekOf(store).open).events.map((x) => store.data.cal.events[x.id]).find((e) => e.edit && e.end > new Date().toISOString() && briefStatus(store, e) === null);
+  if (own) drawers.push(['calendar-change-training', '/calendar', opener(`event-${own.id}`)]);
   if (['overlap', 'quiet'].includes(name) || LIVE) drawers.push(['countdown-add', '/', opener('c-add')]);
   for (const [i, c] of (store.data.countdowns || []).slice(0, name === 'overlap' ? 3 : 0).entries()) drawers.push([`countdown-change-${i + 1}`, '/', opener(`c-${c.id}`)]);
   const a = invitation(store);

@@ -3,6 +3,8 @@ const OUTLOOK = /^https:\/\/outlook\.(live|office|office365)\.com\//i;
 
 export const outlookLink = (url) => (OUTLOOK.test(url || '') ? { app: 'Outlook', url } : null);
 export const gmailLink = (messageId, account) => (/^[0-9a-f]+$/i.test(messageId) ? { app: 'Gmail', url: `https://mail.google.com/mail/?authuser=${encodeURIComponent(account)}#all/${messageId}` } : null);
+// Her own event, to change or delete it there. authuser: the phone may be signed in to several accounts.
+export const calendarLink = (url, account) => (/^https:\/\/(www|calendar)\.google\.com\/calendar\//i.test(url || '') ? { app: 'Google Calendar', url: `${url}${url.includes('?') ? '&' : '?'}authuser=${encodeURIComponent(account)}` } : null);
 
 // The place to answer an action: its email, or the calendar event if there is no email.
 // Returns { app, url } or null (sample emails and imported files live nowhere else).

@@ -122,7 +122,7 @@ export function createScreens(store, { accounts }) {
     const mine = days.findIndex((d) => d.mine);
     const asked = `<p class="text-body">${esc(e.title)} ${clash.every((c) => c.protected) ? `takes ${over.words} out of` : `overlaps for ${over.words} with`} ${esc(clash.map((c) => c.title).join(' and '))}. ${free.length ? `${free.map((d) => d.long).join(' and ')} ${free.length === 1 ? 'has' : 'have'} a free time.` : freeTimes(0)}</p>
       ${free.length ? `<label class="btn btn-main btn-wide text-strong" for="${id}-${first}">See ${days[first].long.slice(0, 3)} ${days[first].sub}</label>` : ''}
-      ${to ? webLink(to, `Accept anyway in ${to.app}`, free.length ? 'btn-quiet' : 'btn-main', `o${a.options.findIndex((o) => o.response === 'accept')}`) : `<p class="text-label soft">${NO_LINK}</p>`}${status(statusOf(a))}<p class="text-label live" role="status"></p>`;
+      ${to ? webLink(to, `Accept anyway in ${to.app}`, free.length ? 'btn-quiet' : 'btn-main', `o${a.options.findIndex((o) => o.response === 'accept')}`) : `<p class="text-label soft">${NO_LINK}</p>`}${clash.filter(canChange).map((c) => webLink(c.edit, `Move ${esc(c.title)} instead`, 'btn-quiet')).join('')}${status(statusOf(a))}<p class="text-label live" role="status"></p>`;
     return `<form class="clash" method="post" action="/action/${a.id}">${hidden(csrf, a, back)}
       ${board(id, days, { open: mine >= 0 ? mine : days.findIndex((d) => d.clash), range: hoursOf(days.flatMap((d) => d.blocks), band), over: band, choose: true })}
       ${days.map((d, n) => `<div class="panel panel-${n}">${d.clash ? asked : draft(a, d.o.body, `r-${a.id}-${d.i}`, `o${d.i}`)}</div>`).join('')}${dismissButton}</form>`;
@@ -140,6 +140,9 @@ export function createScreens(store, { accounts }) {
     return `<details class="original"${isOpenNow ? ' open' : ''}><summary class="text-label">${ico('mail')}Original email</summary><p class="draft-text text-body">${esc(mail.text)}</p>
       <p class="links text-label"><a class="source-link" href="/mail/${mail.id}">Whole conversation</a>${mail.open ? `<a class="source-link" href="${esc(mail.open.url)}" target="_blank" rel="noopener noreferrer" data-open>${mail.open.app} on the web</a>` : ''}</p></details>`;
   }
+  // Her own events are changed in her calendar, not here. The next sync brings the new time back.
+  const canChange = (e) => Boolean(e.edit) && e.status !== 'cancelled' && e.end > new Date().toISOString();
+  const changeBody = (e) => `<div class="stack"><p class="text-body">Move or delete it in Google Calendar.${e.series ? ' Google asks whether you mean only this day or all of them.' : ''} It changes here about a minute later.</p>${webLink(e.edit, 'Change in Google Calendar', 'btn-main btn-wide')}</div>`;
   const sourceOf = (e) => emails()[e.sources.at(-1)];
   const hasBrief = (e) => !['empty', null].includes(briefStatus(store, e));
 
@@ -184,7 +187,8 @@ export function createScreens(store, { accounts }) {
     const a = inviteOf(store, e.id);
     const add = (id, make) => { if (!drawers.has(id)) drawers.set(id, make()); return id; };
     if (a?.status === 'pending' && e.status !== 'cancelled') { const m = ofInvite(a); return add(idOf(m), () => matterDrawer(m, csrf, back)); }
-    if (hasBrief(e)) return add(`brief-${e.id}`, () => drawer(`brief-${e.id}`, e.title, [fmtWhen(e), e.location].filter(Boolean).join(', '), briefBody(e, csrf)));
+    if (hasBrief(e)) return add(`brief-${e.id}`, () => drawer(`brief-${e.id}`, e.title, [fmtWhen(e), e.location].filter(Boolean).join(', '), `${briefBody(e, csrf)}${canChange(e) ? `<p class="brief-part">${webLink(e.edit, 'Change in Google Calendar', 'btn-wide')}</p>` : ''}`));
+    if (canChange(e)) return add(`event-${e.id}`, () => drawer(`event-${e.id}`, e.title, [fmtWhen(e), e.location].filter(Boolean).join(', '), changeBody(e)));
     const mail = sourceOf(e);
     return mail && add(`event-${e.id}`, () => drawer(`event-${e.id}`, e.title, [fmtWhen(e), e.location].filter(Boolean).join(', '), `${a ? status(statusOf(a)) : ''}${original(mail, true)}`));
   }

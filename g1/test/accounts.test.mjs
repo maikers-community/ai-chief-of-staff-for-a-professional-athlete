@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import { createAccounts } from '../lib/accounts.mjs';
+import { conflictsOf } from '../lib/calendar.mjs';
 import { syncInvites } from '../lib/invites.mjs';
 import { importBuffer } from '../lib/mail.mjs';
 import { openIn, outlookLink } from '../lib/links.mjs';
@@ -316,4 +317,23 @@ test('status: an answer given in Outlook or Gmail is noticed', async () => {
   m.c.outlook[0] = kader('accepted', { lastModifiedDateTime: '2026-12-07T10:06:00Z' });
   await m.sync();
   assert.match(statusOf(m.action).text, /^Accepted in Outlook/);
+});
+
+test('her own training opens in Google Calendar, and moving it there ends the overlap', async () => {
+  const { c, store, sync } = await setup();
+  const htmlLink = 'https://www.google.com/calendar/event?eid=abc';
+  c.google.push(
+    google('tr', 'Intensive training', '2026-12-10T14:00:00+01:00', '2026-12-10T16:30:00+01:00', { htmlLink }),
+    google('odd', 'Dinner', '2026-12-12T18:00:00+01:00', '2026-12-12T20:00:00+01:00', { htmlLink: 'https://evil.test/calendar/' }),
+    google('theirs', 'Sponsor lunch', '2026-12-11T12:00:00+01:00', '2026-12-11T13:00:00+01:00', { htmlLink, organizer: { email: 'x@sponsor.test' } }),
+  );
+  await importBuffer(store, demo('1-invitation'));
+  await sync();
+  const find = (title) => Object.values(store.data.cal.events).find((e) => e.title === title);
+  assert.deepEqual(find('Intensive training').edit, { app: 'Google Calendar', url: `${htmlLink}&authuser=test.athlete%40gmail.test` });
+  assert.ok(!find('Dinner').edit && !find('Sponsor lunch').edit && !find('Kadergespräch').edit); // only hers, and only to Google
+  assert.equal(conflictsOf(store.data.cal, find('Kadergespräch')).length, 1);
+  Object.assign(c.google.find((e) => e.id === 'tr'), { start: { dateTime: '2026-12-10T10:00:00+01:00' }, end: { dateTime: '2026-12-10T12:30:00+01:00' }, updated: '2026-12-07T09:40:00Z' });
+  await sync();
+  assert.equal(conflictsOf(store.data.cal, find('Kadergespräch')).length, 0);
 });
