@@ -5,21 +5,24 @@ import { addCountdown, changeCountdown, removeCountdown } from './countdown.mjs'
 import { canBrief, prepareBrief, setGoal } from './brief.mjs';
 import { fmtDay, fmtTime, live } from './calendar.mjs';
 import { fileURLToPath } from 'node:url';
+import { aiStatus } from './ai.mjs';
 import { esc } from './html.mjs';
 import { importBuffer, importPath } from './mail.mjs';
 import { createScreens } from './screens.mjs';
+import { createSetup, setupOf } from './setup.mjs';
 import { navbar, result, section, sprite } from './ui.mjs';
 
 const asset = (f) => fs.readFileSync(new URL(`../public/${f}`, import.meta.url));
 const ASSETS = { '/design.css': ['text/css', asset('design.css')], '/style.css': ['text/css', asset('style.css')], '/app.js': ['text/javascript', asset('app.js')] };
 
+const DEMO_NOTE = '<p class="demo-note text-label soft">Demo with invented data</p>';
 const html = (title, body, drawers = '', nav = '') => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(title)}</title><link rel="stylesheet" href="/design.css"><link rel="stylesheet" href="/style.css"></head><body>${sprite(body + nav + drawers)}<main class="screen">${body}</main>${nav}${drawers}<script src="/app.js"></script></body></html>`;
 const page = (title, body) => html(title, body);
 
 export const DEMO = [['1-invitation', 'Federation invitation arrives'], ['2-forwarded', 'Same invitation, forwarded to Gmail'], ['3-moved', 'The meeting moves'], ['4-camp', 'Training camp changes city'], ['5-cancelled', 'A course is cancelled']];
 const demoFile = (n) => fs.readFileSync(new URL(`../data/demo/${n}.eml`, import.meta.url));
 
-export function createWeb(store, { auth, triage, accounts, syncNow = async () => {}, startAccount = async () => {}, addTraining = async () => {}, reset = async () => {}, changed = () => {}, publicUrl = '', loginHint }) {
+export function createWeb(store, { auth, triage, accounts, syncNow = async () => {}, startAccount = async () => {}, addTraining = async () => {}, reset = async () => {}, changed = () => {}, publicUrl = '', loginHint, demo = false }) {
   const secure = publicUrl.startsWith('https:');
   const cookie = (name, value, age) => `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure ? '; Secure' : ''}`;
 
@@ -31,7 +34,7 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
       : `<p class="text-body soft">${esc(loginHint())}</p><form method="post" action="/login/code"><button class="btn btn-main btn-wide text-strong">Send code</button></form>`}</div>`);
 
   // Opened by a button in Telegram. The script sends Telegram's signed data and goes on to the page.
-  const DESTINATION = /^\/(?:calendar|inbox|(?:invite|mail|brief)\/[0-9a-z]+(?:#draft)?)?$/;
+  const DESTINATION = /^\/(?:calendar|inbox|welcome|memory|accounts|ai|(?:invite|mail|brief)\/[0-9a-z]+(?:#draft)?)?$/;
   const appPage = (to) => page('Opening', `<div class="login" id="telegram" data-to="${esc(to)}"><h1 class="text-large">Opening…</h1><p class="text-body live" role="status"></p><p class="text-label"><a class="source-link" href="/login">Log in with a code</a></p></div>`);
 
   // Telegram cannot open other apps, but the phone's browser can. The email is in the address after the #,
@@ -40,8 +43,10 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
     <a class="btn btn-main btn-wide text-strong" data-compose hidden></a><a class="btn btn-wide text-strong" data-original hidden>Original email on the web</a><p class="text-label soft">After sending, go back to Telegram.</p></div>`);
 
   const screens = createScreens(store, { accounts });
-  const show = (title, { body, drawers }, here) => html(title, body, drawers, here ? navbar(here, Boolean(accounts)) : '');
-  const fold = (title, body, id = '') => `<details class="fold section"${id && ` id="${id}"`}><summary class="text-strong">${title}</summary><div class="stack">${body}</div></details>`;
+  const show = (title, { body, drawers }, here) => html(title, (demo ? DEMO_NOTE : '') + body, drawers, here ? navbar(here, Boolean(accounts), demo) : '');
+  const setup = createSetup(store, { accounts, startAccount, changed });
+  const extra = (s, here) => show(s.title, s, here);
+  const fold = (title, body, id = '') => demo ? '' : `<details class="fold section"${id && ` id="${id}"`}><summary class="text-strong">${title}</summary><div class="stack">${body}</div></details>`;
   const post = (action, label, csrf, { busy = '', main = false } = {}) => `<form method="post" action="${action}"${busy && ` data-busy="${busy}"`}><input type="hidden" name="csrf" value="${csrf}"><button class="btn ${main ? 'btn-main ' : ''}btn-wide text-strong">${label}</button></form>`;
 
   const home = (csrf, note, countNote) => show('Today', screens.todayScreen(csrf, note, countNote), '/');
@@ -61,13 +66,13 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
       : !a.email ? `${say('Not connected. Use a test account.')}${connect(a, `Connect ${a.name}`)}`
         : `<p class="text-body break">${esc(a.email)}</p>${a.error ? say(esc(a.error), '') : ''}${a.expired ? `${say('Access has ended.', '')}${connect(a, 'Connect again')}`
           : a.active ? `<p class="text-label soft">${a.lastSync ? `Last read ${esc(fmtDay(a.lastSync))}, ${fmtTime(a.lastSync)}` : 'Not read yet'}</p>`
-            : say(`Is this the right account? Starting reads its emails of the last 14 days and its calendar for twelve months from the start of this month, and sends the emails to Claude for sorting.${a.id === 'google' ? ' Federation events of the next 60 days are written into this calendar.' : ''} No emails are sent.${list.some((x) => x.active) ? '' : ' The sample emails and drafts are removed.'}`, '')}
+            : say(`Is this the right account? Starting reads its emails of the last 14 days and its calendar for twelve months from the start of this month. ${aiStatus().ready ? `The emails go to ${aiStatus().company} for sorting.` : 'The emails are sorted here, without AI.'}${a.id === 'google' ? ' Federation events of the next 60 days are written into this calendar.' : ''} No emails are sent.${list.some((x) => x.active) ? '' : ' The sample emails and drafts are removed.'}`, '')}
           ${a.active || a.expired ? '' : post(`/accounts/${a.id}/start`, 'Start', csrf, { busy: 'Working…', main: true })}${post(`/accounts/${a.id}/disconnect`, 'Disconnect', csrf, { busy: 'Working…' })}`}</div>`);
     const google = list.find((a) => a.id === 'google');
     const l = accounts.link();
     const linkBox = !l || list.find((a) => a.id === 'microsoft').active ? '' : section('Outlook calendar link', !l.ok ? say('OUTLOOK_ICS_URL in .env is not an Outlook link.', '') : `${l.error ? say(esc(l.error), '') : ''}<p class="text-label soft">${l.lastSync ? `Last read ${esc(fmtDay(l.lastSync))}, ${fmtTime(l.lastSync)}. Calendar only, no emails.` : google.active ? 'Not read yet.' : 'Connect Google first.'}</p>`);
     const body = `<header class="page-head"><h1 class="text-large">Accounts</h1></header>${result(note)}${list.map(box).join('')}${linkBox}
-      <div class="stack section">${list.some((a) => a.active) ? `${post('/accounts/sync', 'Read now', csrf, { busy: 'Working…', main: true })}${google.active ? post('/accounts/training', 'Add sample training to Google', csrf, { busy: 'Working…' }) : ''}` : ''}
+      <div class="stack section"><p class="text-body">Data: on this computer, for testing.</p><p class="text-body">AI: ${esc(setup.aiNow())}</p><a class="btn btn-wide text-strong" href="/ai">Change AI</a><a class="btn btn-wide text-strong" href="/memory">What I have learned</a>${list.some((a) => a.active) ? `${post('/accounts/sync', 'Read now', csrf, { busy: 'Working…', main: true })}${google.active ? post('/accounts/training', 'Add sample training to Google', csrf, { busy: 'Working…' }) : ''}` : ''}
       <form method="post" action="/logout"><input type="hidden" name="csrf" value="${csrf}"><button class="btn btn-quiet btn-wide text-strong">Log out</button></form></div>`;
     return show('Accounts', { body, drawers: '' }, '/accounts');
   }
@@ -119,17 +124,32 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
       return r.error ? send(401, loginPage('code', r.error)) : go('/', { 'set-cookie': [cookie('sid', r.sid, 12 * 3600), cookie('challenge', '', 0)] });
     }
 
+    if (p === '/enter' && req.method === 'GET') {
+      const id = url.searchParams.get('to');
+      const r = auth.enter(url.searchParams.get('ticket') || '');
+      if (r.error || !['google', 'microsoft'].includes(id)) return send(400, page('Link expired', `<div class="login"><h1 class="text-large">Link expired</h1><p class="text-body">${esc(r.error || 'Unknown account.')}</p></div>`));
+      return go(`/connect/${id}`, { 'set-cookie': cookie('sid', r.sid, 900) });
+    }
     const session = auth.session(cookies.sid);
     if (!session) return req.method === 'GET' ? go('/login') : send(401, 'Log in first');
+    const connecting = session.only === 'connect';
+    if (connecting && !(req.method === 'GET' && /^\/connect\/(google|microsoft)(\/callback)?$/.test(p))) return send(403, page('Go back to Telegram', '<div class="login"><h1 class="text-large">Go back to Telegram</h1></div>'));
     if (req.method === 'GET') {
+      if (p === '/memory') return send(200, extra(setup.memory(session.csrf), '/memory'));
+      if (accounts && p === '/ai') return send(200, extra(setup.aiPage(session.csrf), '/accounts'));
+      if (accounts && p === '/welcome') return setupOf(store).done ? go('/') : send(200, extra(setup.welcome(session.csrf)));
       if (p === '/') return send(200, home(session.csrf));
       if (p === '/inbox') return send(200, inbox(session.csrf, /^\d+$/.test(url.searchParams.get('added') || '') ? `${url.searchParams.get('added')} new emails imported.` : ''));
       if (accounts && p === '/accounts') return send(200, accountsPage(session.csrf));
       const connect = accounts && p.match(/^\/connect\/(google|microsoft)(\/callback)?$/);
-      if (connect && !connect[2]) { const to = accounts.begin(connect[1], cookies.sid); return to ? go(to) : go('/accounts'); }
+      if (connect && !connect[2]) { const to = accounts.begin(connect[1], cookies.sid); return to ? go(to) : connecting ? send(400, page('Not set up', '<div class="login"><h1 class="text-large">This account is not set up yet</h1></div>')) : go('/accounts'); }
       if (connect) {
-        try { await accounts.finish(connect[1], cookies.sid, url.searchParams); } catch (err) { return send(400, accountsPage(session.csrf, err.message)); }
-        return go('/accounts');
+        try { await accounts.finish(connect[1], cookies.sid, url.searchParams); } catch (err) {
+          if (connecting) return send(400, page('Not connected', `<div class="login"><h1 class="text-large">Not connected</h1><p class="text-body">${esc(err.message)}</p><p class="text-body">Go back to Telegram and try again.</p></div>`));
+          return send(400, setupOf(store).intro && !setupOf(store).done ? extra(setup.welcome(session.csrf, err.message)) : accountsPage(session.csrf, err.message));
+        }
+        if (connecting) { auth.logout(cookies.sid); return send(200, page('Connected', '<div class="login"><h1 class="text-large">Connected</h1><p class="text-body">Go back to Telegram to continue.</p></div>'), { 'set-cookie': cookie('sid', '', 0) }); }
+        return go(setupOf(store).intro && !setupOf(store).done ? '/welcome' : '/accounts');
       }
       if (p === '/calendar') return send(200, calendar(session.csrf, '', url.searchParams));
       const waiting = p.startsWith('/invite/') && store.data.actions[p.slice(8)];
@@ -148,6 +168,12 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
     }
     const form = new URLSearchParams((await read(req, 40_000)).toString());
     if (form.get('csrf') !== session.csrf) return send(403, 'Reload the page and try again');
+    if (p === '/ticket') return accounts && ['google', 'microsoft'].includes(form.get('to')) ? send(200, `${publicUrl || `http://${req.headers.host}`}/enter?to=${form.get('to')}&ticket=${auth.ticket()}`, { 'content-type': 'text/plain' }) : send(400, 'Unknown account');
+    if (/^\/(welcome|memory)\//.test(p) || (accounts && p.startsWith('/ai/'))) {
+      let to;
+      try { to = await setup.act(p, form); } catch (err) { return send(200, p.startsWith('/ai/') ? extra(setup.aiPage(session.csrf, err.message), '/accounts') : extra(setup.welcome(session.csrf, err.message))); }
+      return to ? go(to) : send(404, 'Not found');
+    }
     if (p === '/logout') { auth.logout(cookies.sid); return go('/login', { 'set-cookie': cookie('sid', '', 0) }); }
     const meeting = /^\/(brief|goal)\//.test(p) && store.data.cal.events[p.split('/')[2]];
     if (meeting && canBrief(meeting)) {

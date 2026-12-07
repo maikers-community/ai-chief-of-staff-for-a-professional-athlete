@@ -25,12 +25,30 @@ export function createAuth({ deliver, botToken = '', ownerId = () => null, now =
   let challenge = null; // one at a time: there is one user
   let failures = [];
   let lastSent = -Infinity;
+  const tickets = new Map();
+  // Signing in to Google happens in the phone's browser, which has no session. The link works once, for two minutes,
+  // and the session it opens can only connect an account.
+  const enter = (ticket) => {
+    const until = tickets.get(ticket);
+    tickets.delete(ticket);
+    if (!until || now() > until) return { error: 'This link has expired. Go back to Telegram and try again.' };
+    const sid = token();
+    sessions.set(sid, { csrf: token(), expires: now() + 15 * 60_000, only: 'connect' });
+    return { sid };
+  };
+  const ticket = () => {
+    for (const [k, until] of tickets) if (now() > until) tickets.delete(k);
+    const t = token();
+    tickets.set(t, now() + 2 * 60_000);
+    return t;
+  };
   const open = () => {
     const sid = token();
     sessions.set(sid, { csrf: token(), expires: now() + 12 * 60 * 60_000 });
     return { sid };
   };
   return {
+    enter, ticket,
     async request() {
       if (now() - lastSent < 30_000) return { error: 'Wait 30 seconds before asking for another code.' };
       lastSent = now();

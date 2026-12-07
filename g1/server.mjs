@@ -3,10 +3,12 @@ import fs from 'node:fs';
 import { createAccounts } from './lib/accounts.mjs';
 import { createAuth } from './lib/auth.mjs';
 import { importPath } from './lib/mail.mjs';
-import { seedCalendar, syncInvites } from './lib/invites.mjs';
+import { refreshInvites, seedCalendar, syncInvites } from './lib/invites.mjs';
+import { useTraining } from './lib/setup.mjs';
 import { openStore } from './lib/store.mjs';
 import { createBot } from './lib/telegram.mjs';
-import { aiAvailable, triageNew } from './lib/triage.mjs';
+import { aiStatus, openAi } from './lib/ai.mjs';
+import { triageNew } from './lib/triage.mjs';
 import { createWeb } from './lib/web.mjs';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
@@ -16,6 +18,8 @@ const publicUrl = (env.PUBLIC_URL || '').replace(/\/$/, '');
 if (publicUrl && !publicUrl.startsWith('https://')) throw new Error('PUBLIC_URL must start with https://');
 
 const store = openStore(env.STATE_FILE || here('./data/state.json'));
+useTraining(store);
+openAi(env.STATE_FILE ? `${env.STATE_FILE}.ai` : here('./data/ai.json'));
 const bot = env.TELEGRAM_BOT_TOKEN ? createBot(store, { token: env.TELEGRAM_BOT_TOKEN, publicUrl }) : null;
 
 const accounts = createAccounts(store, { file: env.STATE_FILE ? `${env.STATE_FILE}.tokens` : here('./data/tokens.json'), base: publicUrl || `http://localhost:${port}` });
@@ -63,12 +67,12 @@ const auth = createAuth({
     console.log(`Login code (Telegram is not connected): ${code}`);
   },
 });
-const changed = () => bot?.refreshCards(); // the website does not wait for Telegram
+const changed = (what) => { if (what === 'memory') { refreshInvites(store); store.save(); } return bot?.refreshCards(); }; // the website does not wait for Telegram
 const loginHint = () => (bot?.ready() ? 'You get a 6-digit code in your Telegram chat.' : 'Telegram is not connected yet. The 6-digit code appears in the server terminal.');
 
 await load().catch((e) => console.error(e.message));
 createWeb(store, { auth, triage, accounts, syncNow, startAccount, addTraining, reset, changed, publicUrl, loginHint }).listen(port, '127.0.0.1', () => console.log(`Website: http://localhost:${port}`));
-console.log(aiAvailable() ? 'Triage: Claude' : 'Triage: keyword rules (no AI account set)');
+console.log(aiStatus().ready ? `Triage: ${aiStatus().name}${aiStatus().mode === 'own' ? ', her own account' : ''}` : 'Triage: keyword rules (no AI)');
 
 if (bot) bot.start(); else console.log('Telegram: not connected. Add TELEGRAM_BOT_TOKEN to .env.');
 

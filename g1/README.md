@@ -107,9 +107,21 @@ Restart, log in to the website and open **Accounts**. After you connect, the pag
 - A test calendar has no training in it. "Add sample training to Google" adds some, so that conflicts appear.
 - In Google's testing mode, access ends after 7 days. Connect again then.
 
-## Sort with Claude
+## Choose the AI
 
-Set `ANTHROPIC_API_KEY` in `.env`. Without it, simple keyword rules sort the emails and the website says so. The rules are for trying the flow; they are not good enough for the jury's inbox. With Claude on, email text is sent to Anthropic. If the model declines a request, the API may answer with a fallback model.
+In setup, before any account is connected, and later under **Accounts > Change AI** (`lib/ai.mjs`):
+
+| Choice | Who gets the emails |
+|---|---|
+| Included: Claude | Anthropic, with the `ANTHROPIC_API_KEY` in `.env`. Sonnet 5.5 sorts, Opus 5.5 writes briefs. If the model declines a request, the API may answer with a fallback model. |
+| Her own account: Anthropic, OpenAI or Mistral | Only that company, with the model she picks |
+| No AI | No AI company. Keyword rules sort, and briefs show original sentences. The rules are not good enough for the jury's inbox. |
+
+- If the chosen AI fails, the keyword rules take over. Emails never go to another company instead.
+- Her key is checked by listing the models, then one short invented message tests the model. It is kept in `data/ai.json`, readable only by this computer's user but not encrypted, never shown again, and deleted when she changes to another choice.
+- Her own account was tested with simulated answers only, not with a real OpenAI or Mistral key. The test results below are for Claude; other models may sort worse.
+
+Setup also asks where the data should live. Only "This computer" can be chosen. A cloud in the EU and her own server are shown as planned.
 
 ## Calendar
 
@@ -129,6 +141,28 @@ On the website, open **Calendar**, then **Demo** at the bottom. With a connected
 ## Countdowns
 
 She can count the days to an event in her calendar or to a day of her own (`lib/countdown.mjs`). One from the calendar follows the event's date and goes away when it is cancelled. They are kept in `data/state.json`, are never written into a calendar, and stay after "Start over".
+
+## A new athlete
+
+1. Stop the server and run `npm run new-athlete`. It moves the current pairing, emails and account access to `data/archive/`. Nothing is deleted.
+2. Start the server and send her the pairing link from the terminal. In Google's testing mode, add her Gmail address to the test users first.
+3. She presses Start in Telegram, then **Set up**: what the app reads, where the data lives, which AI, Google, Outlook or forwarding instead, what to protect, and how to share the calendar with her manager.
+
+Google does not allow signing in inside Telegram, so that step opens in the phone's browser with a link that works once, for two minutes, and can only connect an account. It needs `PUBLIC_URL`, and `PUBLIC_URL/connect/google/callback` and `PUBLIC_URL/connect/microsoft/callback` must be registered as redirect addresses. Tested with simulated accounts only.
+
+## What it learns
+
+`/memory`, also under Accounts, shows her habits (`lib/memory.mjs`). They are counted by fixed rules from her latest 12 choices: whether she keeps hard training days free, how long she rests after training, and how she greets a person. A habit needs at least five meetings, or three emails to one person, and 80 percent. New times and drafts then follow it. She can switch off or forget each one.
+
+It keeps meeting titles, times and greetings, no health data and no email text. "After 12 weeks" on that page is a simulation with invented data and changes nothing.
+
+## Demo for visitors
+
+```bash
+npm run demo
+```
+
+Opens http://localhost:4300 with invented data only. It runs apart from the bot, refuses to start if keys are set, and gives every visitor their own copy for three hours. Nothing can be uploaded, connected or sent to an AI. `npm run demo:snapshot` sorts the sample emails again (this uses the API).
 
 ## Status
 
@@ -182,7 +216,17 @@ Another AI agent wrote two test inboxes with answers, without seeing our prompt:
 
 "Everything right" means priority, owner, deadline and suspicious. The first run of set B showed that "tomorrow" was counted from today instead of from the day the email was sent; that is fixed, along with notices about her own account that ranked too high. Set B was used to find these errors, so its 15 of 15 is not an independent result. The emails and answers come from an AI model too, so this does not replace a real inbox. The one open case is a stranger asking for her hotel: it is flagged as suspicious, but its priority changes between runs.
 
-30 threads take about 25 seconds. Run it again (this uses the API):
+The numbers above are from Claude Opus 5.5. Later the same 45 threads were used to compare models, with the same prompt and settings:
+
+| | Everything right, of 45 | Urgent missed | Both sets | Cost |
+|---|---|---|---|---|
+| Opus 5.5, two runs | 43, 43 | 0 of 12 | about 50 s | $0.44 |
+| Sonnet 5.5, two runs | 42, 44 | 0 of 12 | about 21 s | $0.15 |
+| Haiku 5.5, one run | 37 | 0 of 12 | about 58 s | $0.02 |
+
+So Sonnet 5.5 sorts the inbox. Haiku marked a real speaker enquiry as suspicious. The prompt had been improved with these threads, so this compares models and is not a new accuracy result. The meeting brief still uses Opus 5.5; no other model was tried for it.
+
+30 threads take about 11 seconds. Run it again (this uses the API):
 
 ```bash
 npm run eval -- eval/set-a.json

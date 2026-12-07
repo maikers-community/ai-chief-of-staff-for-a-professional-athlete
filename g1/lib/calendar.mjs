@@ -103,8 +103,14 @@ const words = (s) => new Set(s.toLowerCase().normalize('NFKD').replace(/\p{M}/gu
 const sharesWord = (a, b) => [...words(a)].some((w) => [...words(b)].some((x) => x.includes(w) || w.includes(x)));
 // Short words count only alone: "race" is not in "terrace", "camp" is not in "campaign". Long ones also inside German compounds.
 const hasWord = (title, list) => list.some((w) => (w.length > 4 ? title.toLowerCase().includes(w) : new RegExp(`\\b${w}s?\\b`, 'i').test(title)));
-export const kindOf = (title) => (hasWord(title, settings.competitionWords) ? 'competition' : hasWord(title, settings.campWords) ? 'camp'
+const kindByWords = (title) => (hasWord(title, settings.competitionWords) ? 'competition' : hasWord(title, settings.campWords) ? 'camp'
   : /recovery|regeneration/i.test(title) ? 'recovery' : hasWord(title, settings.protectedWords) ? 'training' : 'meeting');
+// Her own answer about a title (setup.mjs) counts more than the word lists.
+export function kindOf(title) {
+  const said = settings.titles?.[title.toLowerCase()];
+  const kind = kindByWords(title);
+  return said === false ? 'meeting' : said && kind === 'meeting' ? 'training' : kind;
+}
 export const isProtected = (title) => kindOf(title) !== 'meeting';
 export const byStart = (a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0);
 export const live = (cal) => Object.values(cal.events).filter((e) => e.status !== 'cancelled').sort(byStart);
@@ -184,7 +190,8 @@ export function dayAround(cal, e, start) {
 }
 
 // Two free times on different working days, clear of everything in the calendar.
-export function freeSlots(cal, e, now = new Date()) {
+// `suits` is what she usually prefers (memory.mjs). If too few times suit her, the plain ones fill up.
+export function freeSlots(cal, e, now = new Date(), suits = null) {
   const length = Date.parse(e.end) - Date.parse(e.start);
   // A time she has already offered to someone else is taken until that meeting moves.
   const offered = live(cal).filter((o) => o.id !== e.id && o.status === 'tentative' && o.asked?.instead === o.start).map((o) => o.asked);
@@ -200,8 +207,12 @@ export function freeSlots(cal, e, now = new Date()) {
         const gap = o.allDay ? 0 : settings.bufferMinutes * MIN;
         return t >= Date.parse(o.end) + gap || t + length <= Date.parse(o.start) - gap;
       });
-      if (free && new Date(t).toISOString() !== e.start) { slots.push({ start: new Date(t).toISOString(), end: new Date(t + length).toISOString() }); break; }
+      if (free && new Date(t).toISOString() !== e.start && (!suits || suits(new Date(t).toISOString()))) { slots.push({ start: new Date(t).toISOString(), end: new Date(t + length).toISOString() }); break; }
     }
+  }
+  if (suits && slots.length < 2) {
+    const days = slots.map((s) => wallParts(s.start).day);
+    slots.push(...freeSlots(cal, e, now).filter((s) => !days.includes(wallParts(s.start).day)).slice(0, 2 - slots.length));
   }
   return slots;
 }

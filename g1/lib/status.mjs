@@ -1,5 +1,6 @@
 // Has she answered? Read from her own accounts: sent mail and calendar answers.
 import { fmtDay, fmtTime, isOwn } from './calendar.mjs';
+import { rememberGreeting, rememberMeeting } from './memory.mjs';
 
 const ANSWERS = { ACCEPTED: 'accepted', TENTATIVE: 'tentative', DECLINED: 'declined', accepted: 'accepted', tentativelyAccepted: 'tentative', tentative: 'tentative', declined: 'declined' };
 const senders = (s) => String(s).toLowerCase().match(/[^\s<>",;]+@[^\s<>",;]+/g) || [];
@@ -15,6 +16,7 @@ export function setAnswer(store, event, value, app, at = new Date().toISOString(
   // After an email about it, the calendar answer is the more exact one.
   const a = invites.find((x) => x.status === 'pending') || [invites.at(-1)].find((x) => x?.answer === 'replied');
   if (a) Object.assign(a, { status: 'answered', answer, app, answeredAt: at });
+  if (answer === 'accepted') rememberMeeting(store, event, event.start, at);
   return true;
 }
 
@@ -35,6 +37,7 @@ export function readSentAnswers(store) {
   for (const m of Object.values(emails).filter((x) => !x.checkedForAnswer).sort((a, b) => a.date.localeCompare(b.date))) {
     m.checkedForAnswer = true;
     if (!mine(m.from)) continue;
+    rememberGreeting(store, m);
     const ics = (m.ics || '').replace(/\r?\n[ \t]/g, '');
     if (/^METHOD:REPLY/m.test(ics)) {
       const uid = ics.match(/^UID:(.+?)\r?$/m)?.[1];
@@ -47,7 +50,11 @@ export function readSentAnswers(store) {
     const later = Object.values(emails).some((x) => x.threadId === m.threadId && x.date > m.date && !mine(x.from));
     // For an invitation this is an email such as "could we meet on Tuesday instead?".
     const about = (a) => (a.kind === 'reply' ? a.threadId === m.threadId : !ics && cal.events[a.eventId]?.sources.some((id) => emails[id]?.threadId === m.threadId));
-    for (const a of Object.values(actions)) if (a.status === 'pending' && ((toOthers && !later && about(a)) || (!ics && writtenFor(store, m, a)))) Object.assign(a, { status: 'answered', answer: 'replied', app: m.open?.app, answeredAt: m.date });
+    for (const a of Object.values(actions)) if (a.status === 'pending' && ((toOthers && !later && about(a)) || (!ics && writtenFor(store, m, a)))) {
+      Object.assign(a, { status: 'answered', answer: 'replied', app: m.open?.app, answeredAt: m.date });
+      const e = cal?.events[a.eventId];
+      if (e?.asked && e.asked.instead === e.start) rememberMeeting(store, e, e.asked.start, m.date); // the time she offered
+    }
   }
 }
 

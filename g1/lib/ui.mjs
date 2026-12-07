@@ -24,8 +24,8 @@ export function row({ icon, title, sub = '', side = '', cls = '', drawer, href }
 
 export const drawer = (id, title, sub, body) => `<div class="drawer screen" role="dialog" aria-label="${esc(title)}" popover id="${id}"><header class="drawer-head"><div><h2 class="text-heading">${esc(title)}</h2><p class="text-label soft">${esc(sub)}</p></div><button type="button" class="drawer-close" aria-label="Close" popovertarget="${id}" popovertargetaction="hide"><span>${ico('close')}</span></button></header>${body}</div>`;
 
-export function navbar(here, withAccounts) {
-  const places = [['/', 'today', 'Today'], ['/calendar', 'calendar', 'Calendar'], ...(withAccounts ? [['/accounts', 'account', 'Accounts']] : [])];
+export function navbar(here, withAccounts, withMemory) {
+  const places = [['/', 'today', 'Today'], ['/calendar', 'calendar', 'Calendar'], ...(withAccounts ? [['/accounts', 'account', 'Accounts']] : []), ...(withMemory ? [['/memory', 'free', 'Learned']] : [])];
   return `<nav class="navbar text-note" aria-label="Main">${places.map(([to, icon, name]) => `<a href="${to}"${to === here ? ' aria-current="page"' : ''}>${ico(icon)}${name}</a>`).join('')}</nav>`;
 }
 

@@ -120,3 +120,17 @@ for (const link of document.querySelectorAll('[data-open]')) link.addEventListen
   if (inTelegram) { e.preventDefault(); tellTelegram('web_app_open_link', { url: link.href }); }
   pick(link, statusNear(link));
 });
+
+// Google does not allow signing in inside Telegram, so it opens in the phone's browser with a one-time link.
+for (const link of document.querySelectorAll('[data-connect]')) link.addEventListener('click', async (e) => {
+  if (!inTelegram) return;
+  e.preventDefault();
+  const status = link.parentElement.querySelector('[role=status]');
+  try {
+    const res = await fetch('/ticket', { method: 'POST', body: new URLSearchParams({ csrf: link.dataset.csrf, to: link.dataset.connect }) });
+    if (!res.ok) throw new Error(await res.text());
+    tellTelegram('web_app_open_link', { url: await res.text() });
+  } catch (err) { status.textContent = `${err.message || 'No connection'}. Try again.`; }
+});
+// Back from the browser: show whether the account is connected.
+if (document.querySelector('#setup [data-connect]')) document.addEventListener('visibilitychange', () => { if (!document.hidden) location.reload(); });

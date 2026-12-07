@@ -2,5 +2,7 @@ node_modules/
 .env
 data/state.json*
 data/tokens.json*
+data/ai.json*
 visual/out/
 visual/out-live/
+data/archive/

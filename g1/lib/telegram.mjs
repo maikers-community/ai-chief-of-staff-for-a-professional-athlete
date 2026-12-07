@@ -312,6 +312,8 @@ export function createBot(store, { token, api = 'https://api.telegram.org', publ
   };
 
   bot.sendBrief = () => sayView({});
+  // A new athlete connects her accounts first. Without a public address that only works on the computer.
+  bot.sendSetup = () => (publicUrl && !store.data.setup?.done ? call('sendMessage', { chat_id: store.data.ownerId, text: 'Set up takes about three minutes: two accounts and your training.', reply_markup: { inline_keyboard: [[pageButton('Set up', '/welcome')]] } }) : bot.sendBrief());
 
   async function onMessage(msg) {
     const text = msg.text || '';
@@ -325,7 +327,7 @@ export function createBot(store, { token, api = 'https://api.telegram.org', publ
       log('Telegram: paired.');
       await setMenu();
       await say(`Connected. I only answer you. I never send emails: you answer in Gmail or Outlook, and I show the status.\n\n${HELP}`);
-      return bot.sendBrief();
+      return bot.sendSetup();
     }
     if (msg.from.id !== store.data.ownerId) return; // strangers get no answer at all
     if (store.data.editing?.startsWith('goal:') && text && !text.startsWith('/')) {

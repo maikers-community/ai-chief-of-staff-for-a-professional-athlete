@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { applyIcs, conflictsOf, fmtDay, fmtTime, freeSlots, isOwn, settings, yearWindow } from './calendar.mjs';
+import { habits, suits } from './memory.mjs';
 
 const file = (n) => fs.readFileSync(new URL(`../data/calendars/${n}.ics`, import.meta.url), 'utf8');
 export const isGerman = (s) => /\b(und|ich|bitte|der|die|liebe|hier|zum|aus)\b/i.test(s);
@@ -14,21 +15,28 @@ export function seedCalendar(store, now = new Date()) {
   store.save();
 }
 
-function replies(e, german, slots) {
-  const accept = german ? 'Guten Tag,\n\ndanke für die Einladung. Ich nehme gern teil.\n\nViele Grüße' : 'Hello,\n\nthank you for the invitation. I will be there.\n\nBest regards';
+function replies(e, german, slots, greeting) {
+  const hello = `${greeting || (german ? 'Guten Tag' : 'Hello')},`;
+  const accept = german ? `${hello}\n\ndanke für die Einladung. Ich nehme gern teil.\n\nViele Grüße` : `${hello}\n\nthank you for the invitation. I will be there.\n\nBest regards`;
   const move = (s) => (german
-    ? `Guten Tag,\n\ndanke für die Einladung. Zu dieser Zeit kann ich leider nicht. Würde ${fmtDay(s.start, 'de-DE', true)}, ${fmtTime(s.start)} Uhr passen?\n\nViele Grüße`
-    : `Hello,\n\nthank you for the invitation. I cannot make that time. Would ${fmtDay(s.start, 'en-GB', true)} at ${fmtTime(s.start)} work?\n\nBest regards`);
+    ? `${hello}\n\ndanke für die Einladung. Zu dieser Zeit kann ich leider nicht. Würde ${fmtDay(s.start, 'de-DE', true)}, ${fmtTime(s.start)} Uhr passen?\n\nViele Grüße`
+    : `${hello}\n\nthank you for the invitation. I cannot make that time. Would ${fmtDay(s.start, 'en-GB', true)} at ${fmtTime(s.start)} work?\n\nBest regards`);
   return [
     ...slots.map((s) => ({ label: `${fmtDay(s.start)}, ${fmtTime(s.start)}`, response: 'counter', start: s.start, end: s.end, body: move(s) })),
     { label: slots.length ? 'Accept anyway' : 'Accept', response: 'accept', start: e.start, body: accept },
   ];
 }
 
+export function optionsFor(cal, e, german, now, memory) {
+  const h = habits(memory);
+  const fits = h.easyDays || h.rest ? (start) => suits(cal, h, start) : null;
+  return replies(e, german, conflictsOf(cal, e).length ? freeSlots(cal, e, now, fits) : [], h.greeting(e.organizer));
+}
+
 function inviteFor(store, e, threadId, german, now) {
   const { cal, actions } = store.data;
   const clash = conflictsOf(cal, e);
-  const options = replies(e, german, clash.length ? freeSlots(cal, e, now) : []);
+  const options = optionsFor(cal, e, german, now, store.data.memory);
   const shown = JSON.stringify([e.start, e.end, e.location, clash.map((c) => [c.title, c.start, c.end]), options]);
   let a = Object.values(actions).find((x) => x.kind === 'invite' && x.eventId === e.id && x.status === 'pending');
   if (!a) { a = { id: crypto.randomBytes(5).toString('hex'), version: 0, kind: 'invite', eventId: e.id, status: 'pending' }; actions[a.id] = a; }

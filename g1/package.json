@@ -8,6 +8,9 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env server.mjs",
     "test": "node --test",
+    "demo": "node demo.mjs",
+    "demo:snapshot": "node --env-file-if-exists=.env scripts/demo-snapshot.mjs",
+    "new-athlete": "node scripts/new-athlete.mjs",
     "eval": "node --env-file-if-exists=.env eval/run.mjs",
     "design": "node scripts/sync-design.mjs",
     "visual": "node visual/check.mjs"
