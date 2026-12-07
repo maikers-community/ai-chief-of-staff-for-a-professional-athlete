@@ -260,6 +260,11 @@ test('website: closed without login, then save, pick and dismiss', async (t) => 
   for (const p of ['/', `/mail/${mailId}`]) assert.equal((await get(p)).headers.get('location'), '/login');
   assert.equal((await post(`/action/${action.id}`, { choice: 'dismiss', version: 1 })).status, 401);
   assert.equal((await fetch(base + '/import', { method: 'POST', body: 'x' })).status, 401);
+  // The phone fetches the home screen icon without her session.
+  const first = await get('/login'), icons = [...(await first.text()).matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*href="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(icons.length, 3);
+  assert.match(first.headers.get('content-security-policy'), /^default-src 'none'; img-src 'self';/);
+  for (const i of icons) { const r = await get(i); assert.deepEqual([r.status, r.headers.get('content-type')], [200, 'image/png']); }
 
   const asked = await post('/login/code', {});
   const challenge = asked.headers.get('set-cookie').split(';')[0];

@@ -23,7 +23,7 @@ import { importPath } from '../lib/mail.mjs';
 import { openStore } from '../lib/store.mjs';
 import { triageNew } from '../lib/triage.mjs';
 import { createWeb } from '../lib/web.mjs';
-import { fromDesign } from '../scripts/sync-design.mjs';
+import { LOGO, fromDesign, logoFile } from '../scripts/sync-design.mjs';
 import { measure, styles } from './measure.mjs';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
@@ -260,6 +260,7 @@ try {
   // The copied styles are the current design.
   if (fs.existsSync(here('../../design'))) {
     for (const [f, text] of Object.entries(fromDesign())) if (fs.readFileSync(here(`../public/${f}`), 'utf8') !== text) fail('design', `${f} is older than design/. Run npm run design.`);
+    for (const f of LOGO) if (!fs.readFileSync(here(`../public/${f}`)).equals(logoFile(f))) fail('design', `${f} is older than design/. Run npm run design.`);
   }
   if (!LIVE) await walk();
   for (const [name, store] of Object.entries(await scenarios())) {

@@ -13,10 +13,11 @@ import { createSetup, setupOf } from './setup.mjs';
 import { navbar, result, section, sprite } from './ui.mjs';
 
 const asset = (f) => fs.readFileSync(new URL(`../public/${f}`, import.meta.url));
-const ASSETS = { '/design.css': ['text/css', asset('design.css')], '/style.css': ['text/css', asset('style.css')], '/app.js': ['text/javascript', asset('app.js')] };
+const ASSETS = { '/design.css': ['text/css', asset('design.css')], '/style.css': ['text/css', asset('style.css')], '/app.js': ['text/javascript', asset('app.js')],
+  ...Object.fromEntries(['apple-touch-icon.png', 'favicon-32.png', 'icon-192.png'].map((f) => [`/${f}`, ['image/png', asset(f)]])) }; // served without login: a phone fetches its icon without her session
 
 const DEMO_NOTE = '<p class="demo-note text-label soft">Demo with invented data</p>';
-const html = (title, body, drawers = '', nav = '') => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(title)}</title><link rel="stylesheet" href="/design.css"><link rel="stylesheet" href="/style.css"></head><body>${sprite(body + nav + drawers)}<main class="screen">${body}</main>${nav}${drawers}<script src="/app.js"></script></body></html>`;
+const html = (title, body, drawers = '', nav = '') => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(title)}</title><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="Athlete"><link rel="stylesheet" href="/design.css"><link rel="stylesheet" href="/style.css"></head><body>${sprite(body + nav + drawers)}<main class="screen">${body}</main>${nav}${drawers}<script src="/app.js"></script></body></html>`;
 const page = (title, body) => html(title, body);
 
 export const DEMO = [['1-invitation', 'Federation invitation arrives'], ['2-forwarded', 'Same invitation, forwarded to Gmail'], ['3-moved', 'The meeting moves'], ['4-camp', 'Training camp changes city'], ['5-cancelled', 'A course is cancelled']];
@@ -89,7 +90,7 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
     const p = url.pathname;
     const send = (status, body, headers = {}) => res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', ...headers }).end(body);
     const go = (to, headers = {}) => res.writeHead(303, { location: to, ...headers }).end();
-    res.setHeader('content-security-policy', "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+    res.setHeader('content-security-policy', "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
     res.setHeader('x-content-type-options', 'nosniff');
     res.setHeader('referrer-policy', 'same-origin');
     res.setHeader('cache-control', 'no-store');
