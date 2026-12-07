@@ -104,7 +104,7 @@ function screensOf(name, store) {
   if (empty) list.push(['brief-empty', `/brief/${empty.id}`]);
   const mail = Object.values(store.data.items).find((i) => i.suspicious) || Object.values(store.data.items)[0];
   if (mail) list.push(['mail', `/mail/${mail.sources[0]}`]);
-  if (name === 'overlap' || LIVE) list.push(['accounts', '/accounts']);
+  if (['overlap', 'full'].includes(name) || LIVE) list.push(['accounts', '/accounts']);
   return [...list, ...drawers];
 }
 const VIEWS = [['light', 390, 'light'], ['dark', 390, 'dark'], ['narrow', 320, 'light']];
@@ -242,7 +242,7 @@ try {
     let code;
     const auth = createAuth({ deliver: async (c) => { code = c; } });
     const account = (id, label, email) => ({ id, name: label, ready: true, active: true, email, lastSync: new Date().toISOString() });
-    const accounts = { anyActive: () => true, link: () => null, status: () => [account('google', 'Google', 'mara@gmail.test'), account('microsoft', 'Outlook', 'mara@outlook.test')] };
+    const accounts = { anyActive: () => true, link: () => null, status: () => [account('google', 'Google', 'mara@gmail.test'), { ...account('microsoft', 'Outlook', 'mara@outlook.test'), active: name !== 'full' }] };
     const web = createWeb(store, { auth, accounts, triage: async () => {}, loginHint: () => 'You get a 6-digit code in your Telegram chat.' }).listen(0, '127.0.0.1');
     await once(web, 'listening');
     const base = `http://127.0.0.1:${web.address().port}`;

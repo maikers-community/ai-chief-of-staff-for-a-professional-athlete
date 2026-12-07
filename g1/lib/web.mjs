@@ -61,7 +61,7 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
       : !a.email ? `${say('Not connected. Use a test account.')}${connect(a, `Connect ${a.name}`)}`
         : `<p class="text-body break">${esc(a.email)}</p>${a.error ? say(esc(a.error), '') : ''}${a.expired ? `${say('Access has ended.', '')}${connect(a, 'Connect again')}`
           : a.active ? `<p class="text-label soft">${a.lastSync ? `Last read ${esc(fmtDay(a.lastSync))}, ${fmtTime(a.lastSync)}` : 'Not read yet'}</p>`
-            : say(`Is this the right account? Starting reads its emails of the last 14 days and the next 60 days of its calendar, and sends the emails to Claude for sorting.${a.id === 'google' ? ' Federation events are written into this calendar.' : ''} No emails are sent.${list.some((x) => x.active) ? '' : ' The sample emails and drafts are removed.'}`, '')}
+            : say(`Is this the right account? Starting reads its emails of the last 14 days and its calendar for twelve months from the start of this month, and sends the emails to Claude for sorting.${a.id === 'google' ? ' Federation events of the next 60 days are written into this calendar.' : ''} No emails are sent.${list.some((x) => x.active) ? '' : ' The sample emails and drafts are removed.'}`, '')}
           ${a.active || a.expired ? '' : post(`/accounts/${a.id}/start`, 'Start', csrf, { busy: 'Working…', main: true })}${post(`/accounts/${a.id}/disconnect`, 'Disconnect', csrf, { busy: 'Working…' })}`}</div>`);
     const google = list.find((a) => a.id === 'google');
     const l = accounts.link();
