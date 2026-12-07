@@ -6,6 +6,7 @@
 !/.github/
 !/g1/
 !/design/
+!/presentation/
 node_modules/
 __pycache__/
 .DS_Store

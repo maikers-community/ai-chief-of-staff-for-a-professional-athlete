@@ -13,6 +13,7 @@ AI reads the language. Fixed rules run the calendar. She decides.
 
 - [`g1/`](g1/README.md): the bot and the website, with setup, tests and limits
 - `design/`: the design system
+- [`presentation/`](presentation/index.html): the slides of the 5-minute talk, in one HTML file. Download it and open it in a browser; the arrow keys change the slide
 
 All people, emails and calendars in this repository are invented. The prototype is for test accounts only.
 
