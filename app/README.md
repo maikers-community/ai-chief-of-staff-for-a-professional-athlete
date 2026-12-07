@@ -166,7 +166,7 @@ It keeps meeting titles, times and greetings, no health data and no email text. 
 npm run demo
 ```
 
-Opens http://localhost:4300 with invented data only. It runs apart from the bot, refuses to start if keys are set, and gives every visitor their own copy for three hours. Nothing can be uploaded, connected or sent to an AI. `npm run demo:snapshot` sorts the sample emails again (this uses the API).
+Opens http://localhost:4300 with invented data only. It runs apart from the bot, refuses to start if keys are set, and gives every visitor their own copy for three hours. Nothing can be uploaded, connected or sent to an AI. It always shows 7 December 2026. `npm run demo:snapshot` sorts the sample emails again (this uses the API).
 
 ## Status
 

@@ -10,6 +10,15 @@ import { createWeb } from './lib/web.mjs';
 const secret = Object.keys(process.env).find((k) => /^(ANTHROPIC|TELEGRAM|GOOGLE|MICROSOFT|OUTLOOK)_/.test(k) && process.env[k]);
 if (secret) { console.error(`The demo runs without keys, but ${secret} is set.`); process.exit(1); }
 
+// The invented calendar is about the week of 7 December 2026. After that day the demo stays on it; only the time of day moves on.
+const DAY = 86_400_000;
+const RealDate = Date;
+const shown = () => { const now = RealDate.now(); return now - Math.max(0, Math.floor((now - RealDate.parse('2026-12-07T00:00:00+01:00')) / DAY)) * DAY; };
+globalThis.Date = class extends RealDate {
+  constructor(...given) { super(...(given.length ? given : [shown()])); }
+  static now() { return shown(); }
+};
+
 useNone(); // also when this computer has an AI login of its own
 
 const MAX = 200;

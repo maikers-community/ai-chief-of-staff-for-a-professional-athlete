@@ -12,6 +12,7 @@ AI reads the language. Fixed rules run the calendar. She decides.
 ## Folders
 
 - [`app/`](app/README.md): the bot and the website, with setup, tests and limits
+- [`demo/`](demo/README.md): try it on your computer with invented data, without any account
 - `design/`: the design system
 - [`presentation/`](presentation/index.html): the slides of the 5-minute talk, in one HTML file. Download it and open it in a browser; the arrow keys change the slide
 

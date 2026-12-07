@@ -6,6 +6,7 @@
 !/.github/
 !/app/
 !/design/
+!/demo/
 !/presentation/
 node_modules/
 __pycache__/
