@@ -16,6 +16,21 @@ AI reads the language. Fixed rules run the calendar. She decides.
 
 All people, emails and calendars in this repository are invented. The prototype is for test accounts only.
 
+## How it was built
+
+Everything below happened on 7 December 2026, with several Claude Code sessions side by side: one for the design, one for the bot and the data, one for the web pages and their tests.
+
+| Step | What changed | Why |
+|---|---|---|
+| 1. Bot and data | Two accounts, one calendar, sorted emails, meeting briefs | The brief of the challenge |
+| 2. Design | One sentence first, details in a drawer, colour only for overlaps | She looks for less than a minute between sessions |
+| 3. Mini App | The design filled with the data of the connected test accounts. The bot and the pages use the same sentence | One source, so they never disagree |
+| 4. Visual check | Opens every screen in Chrome, measures it and taps through it in a simulated Telegram | It found long German titles that broke the page; each new problem became a new check |
+| 5. On a real iPhone | The icons looked uneven: solid shapes larger than the thin figures | Their sizes are now balanced against each other |
+| 6. Calendar and countdown | Week, Month and Year instead of five days, and the days left until a race or a camp | She plans a season, not a week |
+
+Step 6 and the balanced icons are checked in Chrome, not yet on a phone.
+
 ## Third-party icons
 
 Most icons are based on [Tabler Icons](https://tabler.io/icons) (MIT, see `design/icons/LICENSE`). The Training, Strength and Recovery icons are Apple SF Symbols and stay under Apple's licence.
