@@ -31,9 +31,11 @@ function cloud() {
     if (u.pathname === '/v1.0/me') return json({ userPrincipalName: 'test.athlete@outlook.test' });
     if (u.pathname.endsWith('/mailFolders/inbox/messages')) return json({ value: Object.keys(c.outlookMail).map((id) => ({ id, webLink: `https://outlook.live.com/owa/?ItemID=${id}` })) });
     if (u.pathname.endsWith('/mailFolders/sentitems/messages')) return json({ value: Object.keys(c.outlookSent || {}).map((id) => ({ id, webLink: `https://outlook.live.com/owa/?ItemID=${id}` })) });
+    if (u.pathname.endsWith('/mailFolders/deleteditems')) return json({ id: 'BIN' });
+    if (u.pathname === '/v1.0/me/messages') return json({ ...(c.more && { '@odata.nextLink': 'x' }), value: [[c.outlookMail, 'INBOX'], [c.outlookSent || {}, 'SENT'], [c.bin || {}, 'BIN'], [c.archive || {}, 'ARCHIVE']].flatMap(([box, parentFolderId]) => Object.entries(box).map(([id, raw]) => ({ id, parentFolderId, internetMessageId: String(raw).match(/^Message-ID:\s*(\S+)/im)?.[1] }))) });
     if (u.pathname.endsWith('/$value')) return new Response(c.outlookMail[u.pathname.split('/').at(-2)] || c.outlookSent[u.pathname.split('/').at(-2)]);
     if (u.pathname === '/v1.0/me/calendarView') return json({ value: c.outlook });
-    if (u.pathname === '/gmail/v1/users/me/messages') return json({ messages: Object.keys(c.gmail).map((id) => ({ id })) });
+    if (u.pathname === '/gmail/v1/users/me/messages') return json({ ...(c.more && { nextPageToken: 'x' }), messages: [...Object.keys(c.gmail), ...(u.searchParams.get('q').includes('in:inbox') ? [] : Object.keys(c.gmailArchive || {}))].map((id) => ({ id })) });
     if (u.pathname.startsWith('/gmail/v1/users/me/messages/')) return json({ raw: c.gmail[u.pathname.split('/').at(-1)].toString('base64url') });
     const id = u.pathname.split('/events/')[1];
     if (u.pathname.endsWith('/calendars/primary/events') && method === 'GET') return json({ items: c.google });
@@ -336,4 +338,37 @@ test('her own training opens in Google Calendar, and moving it there ends the ov
   Object.assign(c.google.find((e) => e.id === 'tr'), { start: { dateTime: '2026-12-10T10:00:00+01:00' }, end: { dateTime: '2026-12-10T12:30:00+01:00' }, updated: '2026-12-07T09:40:00Z' });
   await sync();
   assert.equal(conflictsOf(store.data.cal, find('Kadergespräch')).length, 0);
+});
+
+test('sync: an email deleted in the mail app leaves, archived ones and invitations stay', async () => {
+  const { c, store, sync } = await setup();
+  const raw = (n) => Buffer.from(`Message-ID: <${n}@konto.test>\nFrom: Team <team@konto.test>\nTo: test.athlete@outlook.test\nSubject: ${n}\nDate: Mon, 7 Dec 2026 09:00:00 +0100\n\nCould you answer this question?`);
+  const move = (from, to, id) => { if (to) to[id] = from[id]; delete from[id]; };
+  const subjects = () => Object.values(store.data.emails).map((m) => m.subject).sort();
+  Object.assign(c, { bin: {}, archive: {}, gmailArchive: {} });
+  for (const n of ['binned', 'archived', 'erased', 'kept']) c.outlookMail[n] = raw(n);
+  c.outlookMail.invite = demo('1-invitation');
+  Object.assign(c.gmail, { aa: raw('g-deleted'), bb: raw('g-archived') });
+  await sync();
+  const all = subjects();
+  assert.equal(all.length, 7);
+  const draft = Object.values(store.data.actions).find((a) => a.subject === 'Re: binned');
+  assert.equal(draft.status, 'pending');
+  move(c.outlookMail, c.bin, 'binned');
+  move(c.outlookMail, c.archive, 'archived');
+  move(c.outlookMail, null, 'erased');
+  move(c.outlookMail, c.bin, 'invite'); // Outlook does this itself when she answers
+  move(c.gmail, null, 'aa');
+  move(c.gmail, c.gmailArchive, 'bb');
+  c.more = true; // an incomplete list proves only what is in the bin
+  await sync();
+  assert.deepEqual(subjects(), all.filter((s) => s !== 'binned'));
+  c.more = false;
+  await sync();
+  assert.deepEqual(subjects(), all.filter((s) => !['binned', 'erased', 'g-deleted'].includes(s)));
+  assert.equal(Object.keys(store.data.items).length, 4);
+  assert.equal(draft.status, 'gone');
+  move(c.bin, c.outlookMail, 'binned'); // taken out of the bin again
+  await sync();
+  assert.ok(subjects().includes('binned'));
 });

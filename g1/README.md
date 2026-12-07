@@ -47,7 +47,9 @@ Calendar changes found in one sync come as one message. When an invitation is sh
 
 For a conflict, the bot sends a short message with **Compare times**. It opens the website as a Telegram Mini App: the asked time and the free times side by side, with training and recovery. She opens a day, reads the reply for it and taps **Open in Outlook** or **Open in Gmail**: the app opens with the recipient, subject and reply filled in, and she sends it. The card in the chat follows.
 
-Telegram cannot open other apps, so the phone's browser opens a small page (`/go`) that does. The reply is in the part of the address after the `#`, which is not sent to the server. The apps have no known link to one given email, so the original opens on the web. Tried on an iPhone; not on Android.
+Telegram cannot open other apps, so the phone's browser opens a small page (`/go`) that does. The reply is in the part of the address after the `#`, which is not sent to the server. Writing a reply was tried on an iPhone, not on Android.
+
+An email that needs no reply has **Open Outlook** or **Open Gmail**. The apps have no known link to one given email, so the app opens and the small page names the email to look for. The email itself opens on the web. Suspicious emails have only the web link.
 
 Telegram opens only https addresses. For a demo, a temporary tunnel is enough:
 
@@ -104,6 +106,7 @@ Restart, log in to the website and open **Accounts**. After you connect, the pag
 
 - Access: read mail in both, read the Outlook calendar, read and write the Google calendar. The app has no permission to send email.
 - It reads the inbox and sent mail of the last 14 days (up to 50 emails per folder or account at a time) and the calendar for twelve months from the start of this month, then checks every minute. Federation events are copied into Google for the next 60 days.
+- An email of the last 13 days that she deletes in Gmail or Outlook disappears here with the next sync, with its draft. Archived emails stay, and so do invitations, because Outlook deletes their email itself when she answers.
 - Federation events are copied into Google under a fixed ID, so there is never a second copy. No invitations go out.
 - A test calendar has no training in it. "Add sample training to Google" adds some, so that conflicts appear.
 - In Google's testing mode, access ends after 7 days. Connect again then.

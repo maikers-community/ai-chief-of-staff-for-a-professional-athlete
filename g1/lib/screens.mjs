@@ -74,9 +74,10 @@ export function createScreens(store, { accounts }) {
 
   // ---- Replies ----
   // Where she answers, with the address of the connected account.
+  const accountOf = (to) => accounts?.status().find((x) => x.name === to.app || (x.id === 'google' && to.app === 'Gmail'))?.email;
   function answerIn(a) {
     const to = openIn(store, a);
-    return to && { ...to, account: accounts?.status().find((x) => x.name === to.app || (x.id === 'google' && to.app === 'Gmail'))?.email };
+    return to && { ...to, account: accountOf(to) };
   }
   // data-pick: the script tells the server which time she picked when she copies or opens.
   // Opens the day in the Outlook app, where she taps the meeting. A link to the meeting itself only brought the app to the front on an iPhone.
@@ -142,6 +143,8 @@ export function createScreens(store, { accounts }) {
 
   // An invitation often comes without a message. Then there is nothing to unfold, only where it is.
   const onWeb = (mail, icon = '') => (mail.open ? `<a class="source-link" href="${esc(mail.open.url)}" target="_blank" rel="noopener noreferrer" data-open>${icon}Original in ${mail.open.app} on the web</a>` : '');
+  // An email without a draft. No app opens a given email, so /go says which one to look for. Not for suspicious ones.
+  const readLink = (mail, suspect) => (!suspect && canWrite(mail?.open) ? `<a class="btn btn-main btn-wide text-strong" href="${esc(mail.open.url)}" target="_blank" rel="noopener noreferrer" data-read="${mail.open.app}" data-subject="${esc(mail.subject)}" data-from="${esc(nameOf(mail.from))}" data-account="${esc(accountOf(mail.open) || '')}" data-web="${esc(mail.open.url)}">Open ${mail.open.app}</a>` : '');
   const NO_TEXT = (mail) => (mail.ics ? 'The invitation came without a message.' : 'This email has no text.');
   function original(mail, isOpenNow) {
     if (!mail) return '';
@@ -173,7 +176,7 @@ export function createScreens(store, { accounts }) {
       const mail = sourceOf(m.e);
       return `${inviteForm(m, csrf, back)}${hasBrief(m.e) ? `<a class="source-link text-label" href="/brief/${m.e.id}">${ico('meeting')}Meeting brief</a>` : ''}${mail ? original(mail) : '<p class="text-label soft">From the federation calendar. There is no email for it here.</p>'}`;
     }
-    return `<div class="stack">${m.d.suspicious ? notice('suspicious', 'This email looks suspicious', 'Nothing it asks for was done.') : ''}<p class="text-body">${esc(upper(m.d.summary))}</p>${m.a ? mailForm(m.a, csrf, back) : ''}${original(emails()[m.d.emailId])}</div>`;
+    return `<div class="stack">${m.d.suspicious ? notice('suspicious', 'This email looks suspicious', 'Nothing it asks for was done.') : ''}<p class="text-body">${esc(upper(m.d.summary))}</p>${m.a ? mailForm(m.a, csrf, back) : readLink(emails()[m.d.emailId], m.d.suspicious)}${original(emails()[m.d.emailId])}</div>`;
   }
   const matterSub = (m) => (m.e ? [m.d.who, m.e.location].filter(Boolean).join(', ') : m.d.deadline ? `${m.d.deadline < today() ? 'Was due' : 'By'} ${fmtDay(noon(m.d.deadline))}` : emails()[m.d.emailId]?.subject || '');
   const matterDrawer = (m, csrf, back) => drawer(idOf(m), m.e ? m.e.title : m.d.who, matterSub(m), matterBody(m, csrf, back));
@@ -422,7 +425,7 @@ export function createScreens(store, { accounts }) {
   function inboxScreen(note, extra = '') {
     const open = decisions(store).map(matter), mine = new Set(open.map((m) => m.a?.threadId || emails()[m.d.emailId]?.threadId));
     const rest = ranked(store).filter((i) => !mine.has(i.threadId));
-    const closed = Object.values(store.data.actions).filter((a) => a.status !== 'pending').toReversed();
+    const closed = Object.values(store.data.actions).filter((a) => !['pending', 'gone'].includes(a.status)).toReversed();
     const line = (i) => row({ title: nameOf(i.from), sub: `<span class="row-line text-label soft">${esc(upper(i.summary))}</span>${i.suspicious ? suspicious : ''}${actionFor(store, i.threadId) ? status(statusOf(actionFor(store, i.threadId))) : ''}`, side: due(i.deadline), href: `/mail/${i.sources[0]}` });
     const manager = rest.filter((i) => i.owner === 'manager' && isOpen(store, i)), others = rest.filter((i) => !manager.includes(i));
     const body = `<header class="page-head"><h1 class="text-large">All emails</h1></header>${result(note)}${ranked(store).some((i) => i.by === 'rules') ? '<p class="text-label soft">Sorted by simple keyword rules, not by AI.</p>' : ''}
@@ -450,7 +453,7 @@ export function createScreens(store, { accounts }) {
     const last = a || actionFor(store, mail.threadId);
     const others = Object.values(emails()).filter((o) => o.threadId === mail.threadId && o.id !== mail.id).sort((x, y) => x.date.localeCompare(y.date));
     const e = a?.kind === 'invite' && cal().events[a.eventId];
-    const body = `<div class="stack">${item?.suspicious ? notice('suspicious', 'This email looks suspicious', 'Nothing it asks for was done.') : ''}${mail.text.trim() ? `<p class="draft-text text-body">${esc(readable(mail.text))}</p>` : `<p class="text-body soft">${NO_TEXT(mail)}</p>`}${mail.open ? `<p class="text-label">${onWeb(mail, ico('mail'))}</p>` : ''}</div>
+    const body = `<div class="stack">${item?.suspicious ? notice('suspicious', 'This email looks suspicious', 'Nothing it asks for was done.') : ''}${mail.text.trim() ? `<p class="draft-text text-body">${esc(readable(mail.text))}</p>` : `<p class="text-body soft">${NO_TEXT(mail)}</p>`}${a ? '' : readLink(mail, item?.suspicious)}${mail.open ? `<p class="text-label">${onWeb(mail, ico('mail'))}</p>` : ''}</div>
       <div id="draft">${a ? `<section class="section">${e ? `<h2 class="text-heading">${esc(e.title)}</h2><p class="text-label soft section-head">${esc(fmtWhen(e))}</p>${inviteForm(ofInvite(a), csrf, 'mail')}` : mailForm(a, csrf, 'mail')}</section>` : last ? `<p class="section">${status(statusOf(last))}</p>` : ''}</div>
       ${others.length ? section('Same conversation', rows(others.map((o) => row({ title: nameOf(o.from), sub: `<span class="row-line text-label soft">${esc(o.subject)}</span>`, side: fmtDay(o.date), href: `/mail/${o.id}` })))) : ''}`;
     return single(mail.subject, `${esc(nameOf(mail.from))}, ${esc(fmtDay(mail.date))} ${fmtTime(mail.date)}<br>To ${esc(nameOf(mail.to))}`, body, note);

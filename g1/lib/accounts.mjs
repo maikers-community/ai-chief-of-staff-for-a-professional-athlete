@@ -1,9 +1,9 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { applyEvents, readIcs, settings, wallParts, wallToDate, yearWindow } from './calendar.mjs';
+import { applyEvents, isOwn, readIcs, settings, wallParts, wallToDate, yearWindow } from './calendar.mjs';
 import { calendarChanges } from './invites.mjs';
 import { calendarLink, gmailLink, outlookLink } from './links.mjs';
-import { importBuffer } from './mail.mjs';
+import { importBuffer, mailId, removeEmails } from './mail.mjs';
 import { readSentAnswers, setAnswer } from './status.mjs';
 
 const DAY = 86_400_000;
@@ -139,6 +139,36 @@ export function createAccounts(store, { file, env = process.env, base, providers
       ids.push(...(await api(p, `${providers.microsoft.api}/me/mailFolders/${folder}/messages?${q}`, { headers: { prefer: 'IdType="ImmutableId"' } })).value.map((m) => ({ id: m.id, open: outlookLink(m.webLink) })));
     }
     return pullMail(p, ids);
+  }
+
+  // Emails she deleted in Gmail or Outlook leave here too. Archived or moved ones stay.
+  // Only what the last 14 days show for certain: an incomplete list deletes nothing.
+  async function dropDeleted(p) {
+    const since = new Date(now() - MAIL_DAYS * DAY).toISOString(), sure = new Date(now() - (MAIL_DAYS - 1) * DAY).toISOString();
+    const mine = Object.values(store.data.emails).filter((m) => m.open?.app === (p === 'google' ? 'Gmail' : 'Outlook') && m.date > sure && !isOwn(m.from.match(/[^\s<>",;]+@[^\s<>",;]+/)?.[0] || ''));
+    if (!mine.length) return;
+    const forget = (id) => { saved[p].seen = (saved[p].seen || []).filter((x) => x !== id); }; // taken out of the bin, it is read again
+    if (p === 'google') {
+      const r = await api(p, `${providers.google.gmail}/gmail/v1/users/me/messages?${new URLSearchParams({ q: `newer_than:${MAIL_DAYS}d`, maxResults: 500 })}`); // without bin and spam
+      if (r.nextPageToken) return;
+      const there = new Set((r.messages || []).map((m) => m.id));
+      const remote = (m) => m.open.url.split('#all/')[1];
+      const missing = mine.filter((m) => remote(m) && !there.has(remote(m)));
+      const ids = new Map(missing.map((m) => [m.id, remote(m)]));
+      for (const id of removeEmails(store, missing.map((m) => m.id))) forget(ids.get(id));
+      return;
+    }
+    const prefer = { headers: { prefer: 'IdType="ImmutableId"' } };
+    const bin = (await api(p, `${providers.microsoft.api}/me/mailFolders/deleteditems?$select=id`)).id;
+    const r = await api(p, `${providers.microsoft.api}/me/messages?${new URLSearchParams({ $select: 'id,internetMessageId,parentFolderId', $top: 500, $filter: `receivedDateTime ge ${since}` })}`, prefer); // every folder, with the bin
+    const copies = new Map();
+    for (const m of r.value) if (m.internetMessageId) copies.set(mailId(m.internetMessageId), [...(copies.get(mailId(m.internetMessageId)) || []), m]);
+    const gone = mine.filter((m) => {
+      const found = copies.get(m.id);
+      if (found) { m.known = true; return bin && found.every((x) => x.parentFolderId === bin); }
+      return m.known && !r['@odata.nextLink']; // deleted for good. Only if it was found by its ID before.
+    });
+    for (const id of removeEmails(store, gone.map((m) => m.id))) for (const x of copies.get(id) || []) forget(x.id);
   }
 
   const utc = (t) => new Date(/Z$/.test(t) ? t : `${t.slice(0, 19)}Z`).toISOString();
@@ -292,7 +322,7 @@ export function createAccounts(store, { file, env = process.env, base, providers
       const quiet = active.some((p) => saved[p].first) || (useLink && saved.link.first);
       // Her own calendar first: that is how copies typed by hand are recognised.
       if (active.includes('google')) await guard('google', () => readCalendar('google'));
-      for (const p of active) await guard(p, () => readMail(p));
+      for (const p of active) await guard(p, async () => { await readMail(p); await dropDeleted(p); });
       notices.push(...await readMails());
       readSentAnswers(store);
       if (active.includes('microsoft') && ok.has('microsoft')) {

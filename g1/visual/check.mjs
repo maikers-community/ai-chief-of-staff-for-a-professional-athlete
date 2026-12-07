@@ -221,6 +221,17 @@ async function walk() {
       const mail = JSON.parse(Buffer.from(events.find(([t]) => t === 'web_app_open_link')[1].url.split('#')[1], 'base64url'));
       return mail.to === e.organizer && mail.body === '' && mail.app === 'Gmail';
     });
+    await step('An email without a draft opens the mail app, and says which email', async () => {
+      const item = Object.values(store.data.items).find((i) => !i.suspicious && !Object.values(store.data.actions).some((x) => x.threadId === i.threadId && x.status === 'pending') && !store.data.emails[i.sources[0]].ics);
+      events.length = 0;
+      await page.goto(`${base}/mail/${item.sources[0]}`);
+      await page.getByRole('link', { name: 'Open Gmail' }).click();
+      await page.waitForTimeout(50);
+      await page.goto(events.find(([t]) => t === 'web_app_open_link')[1].url, { waitUntil: 'commit' }); // it goes on to the app, which is not here
+      await page.getByText(`Look for “${store.data.emails[item.sources[0]].subject}”`).waitFor();
+      await page.screenshot({ path: path.join(OUT, 'walk-go-read.png') });
+      return await page.locator('[data-compose]').getAttribute('href') === 'googlegmail://' && await page.locator('[data-original]').isVisible();
+    });
     await step('Year, month, day, and back again', async () => {
       await page.goto(`${base}/calendar`);
       await page.getByRole('link', { name: 'Year' }).click();

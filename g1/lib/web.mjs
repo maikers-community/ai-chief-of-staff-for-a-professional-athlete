@@ -229,6 +229,7 @@ export function createWeb(store, { auth, triage, accounts, syncNow = async () =>
     changed(); // the card in Telegram follows
     if (form.get('back') === 'today') return send(200, home(session.csrf, note));
     if (form.get('back')?.startsWith('calendar')) return send(200, calendar(session.csrf, note, new URLSearchParams(form.get('back').split('?')[1])));
+    if (a.status === 'gone') return send(200, home(session.csrf, 'You deleted this email in your mail app.'));
     if (form.get('back') === 'invite' || !store.data.items[a.threadId]) return send(200, invitePage(a, session.csrf, note));
     const source = store.data.items[a.threadId].sources[0];
     return send(200, mail(store.data.emails[source], session.csrf, note));

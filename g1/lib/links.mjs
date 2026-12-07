@@ -18,5 +18,5 @@ export function openIn(store, action) {
 export const NO_LINK = 'No link to Gmail or Outlook: this is a sample or imported email.';
 
 // Apps that can be opened with a filled-in email (the links are in app.js). Both were tried on an iPhone.
-// No app opens a given email, so reading the original and accepting an invitation stay on the web.
+// No app is known to open a given email. For reading, /go opens the app and names the email; the web opens the email itself.
 export const canWrite = (to) => ['Outlook', 'Gmail'].includes(to?.app);

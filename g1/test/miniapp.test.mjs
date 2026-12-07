@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { createAuth, telegramUser } from '../lib/auth.mjs';
 import { importBuffer } from '../lib/mail.mjs';
 import { seedCalendar, syncInvites } from '../lib/invites.mjs';
+import { createScreens } from '../lib/screens.mjs';
 import { openStore } from '../lib/store.mjs';
 import { setAnswer } from '../lib/status.mjs';
 import { createBot } from '../lib/telegram.mjs';
@@ -118,4 +119,20 @@ test('mini app: short conflict card, compare, pick, and the card follows the sta
   assert.match(edits()[1].text, /Declined in Outlook/);
   assert.equal(edits()[1].reply_markup, undefined); // the buttons are gone
   assert.match(await (await fetch(`${base}/calendar`, { headers: { cookie } })).text(), /Kadergespräch[\s\S]{0,200}Declined in Outlook/);
+});
+
+test('an email without a draft opens her mail app, a suspicious one does not', async () => {
+  const store = openStore(null);
+  const mail = { id: 'm1', threadId: 't1', from: 'Account "team" <team@konto.test>', to: 'me@outlook.test', subject: 'New <app>', date: '2026-12-07T09:00:00.000Z', text: 'An app was connected.', open: { app: 'Outlook', url: 'https://outlook.live.com/owa/?ItemID=1' } };
+  store.data.emails.m1 = mail;
+  store.data.items.t1 = { threadId: 't1', summary: 'x', priority: 'later', owner: 'athlete', suspicious: false, sources: ['m1'], subject: mail.subject, from: mail.from, date: mail.date };
+  const { mailPage } = createScreens(store, { accounts: null });
+  const html = mailPage(mail, 'x').body;
+  assert.match(html, /data-read="Outlook" data-subject="New &#60;app&#62;"/);
+  assert.match(html, />Open Outlook<\/a>/);
+  assert.match(html, /Original in Outlook on the web/);
+  store.data.items.t1.suspicious = true;
+  assert.ok(!mailPage(mail, 'x').body.includes('data-read'));
+  store.data.items.t1.suspicious = false;
+  assert.ok(!mailPage({ ...mail, open: undefined }, 'x').body.includes('data-read')); // a sample lives in no app
 });
