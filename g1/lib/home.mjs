@@ -2,7 +2,7 @@
 // The sentences are fixed and filled with data. No model writes them.
 import { isOpen, pendingFor, pickedTime } from './actions.mjs';
 import { briefState, canBrief } from './brief.mjs';
-import { conflictsOf, dayAround, fmtDay, fmtTime, isProtected, live, settings, wallParts } from './calendar.mjs';
+import { addDays, addMonths, byStart, conflictsOf, dayAround, fmtDay, fmtTime, kindOf, live, settings, wallParts, yearWindow } from './calendar.mjs';
 import { statusOf } from './status.mjs';
 import { ranked } from './triage.mjs';
 
@@ -14,7 +14,6 @@ const count = (n) => NUMBERS[n] || String(n);
 
 export const nameOf = (from) => String(from).replace(/<.*>/, '').replace(/"/g, '').trim() || String(from).replace(/[<>]/g, '');
 export const freeTimes = (n) => (n ? `${count(n)} other ${n === 1 ? 'time is' : 'times are'} free.` : 'No other time is free in the next two weeks.');
-const addDays = (day, n) => new Date(Date.parse(`${day}T12:00Z`) + n * DAY).toISOString().slice(0, 10);
 const noon = (day) => `${day}T12:00:00Z`;
 
 // today, tomorrow, Thursday, then Thu 17 Dec.
@@ -25,7 +24,7 @@ export function dayWord(day, now = Date.now()) {
   return day > today && day < addDays(today, 7) ? new Date(noon(day)).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }) : fmtDay(noon(day));
 }
 
-export const kindOf = (title) => (/recovery|regeneration/i.test(title) ? 'recovery' : isProtected(title) ? 'training' : 'meeting');
+export { kindOf };
 const short = (e) => ({ id: e.id, title: e.title, start: e.start, end: e.end, allDay: Boolean(e.allDay), location: e.location || '', kind: kindOf(e.title) });
 
 // ready, outdated (new emails or a change since), missing (not prepared yet), empty (no emails), or null: not a meeting.
@@ -76,6 +75,83 @@ export function daysOf(store, now = Date.now(), length = 5) {
     const events = all.filter((e) => onDay(e, day)).map((e) => eventOf(store, e, now));
     return { day, events, overlaps: events.some((e) => e.clash.length) };
   });
+}
+
+/* ---------- week, month, year ---------- */
+// How far the calendars were read. Days outside are unknown, not free.
+export function rangeOf(store, now = Date.now()) {
+  const sources = Object.entries(store.data.cal?.range || {}).filter(([k], _, all) => k !== 'sample' || all.length === 1);
+  const days = sources.map(([source, r]) => ({ source, from: wallParts(r.from).day, to: addDays(wallParts(r.to).day, -1) }));
+  const want = yearWindow(now);
+  const from = days.map((d) => d.from).sort().at(-1) || wallParts(now).day;
+  const to = days.map((d) => d.to).sort()[0] || wallParts(now).day;
+  return { from, to, complete: days.length > 0 && to >= addDays(wallParts(want.to).day, -7), sources: days };
+}
+
+const lastDay = (e) => wallParts(Math.max(Date.parse(e.start), Date.parse(e.end) - 1)).day;
+const isLong = (e) => Boolean(e.allDay) || Date.parse(e.end) - Date.parse(e.start) >= DAY;
+export const mondayOf = (day) => addDays(day, -((new Date(noon(day)).getUTCDay() + 6) % 7));
+
+// Monday to Sunday around any day. With `pick` that day is open; otherwise the overlap, then today, then Monday.
+// What lasts all day or longer is in `long`, with its first and last day in this week.
+export function weekOf(store, day = wallParts(Date.now()).day, now = Date.now(), pick = false) {
+  const first = mondayOf(day), last = addDays(first, 6), today = wallParts(now).day, range = rangeOf(store, now);
+  const all = Object.values(store.data.cal?.events || {}).filter((e) => wallParts(e.start).day <= last && lastDay(e) >= first).sort(byStart).map((e) => eventOf(store, e, now));
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(first, i);
+    const events = all.filter((e) => !isLong(e) && onDay(e, d));
+    return { day: d, today: d === today, known: d >= range.from && d <= range.to, events, overlaps: events.some((e) => !e.past && e.clash.length) };
+  });
+  const open = (pick && days.find((d) => d.day === day)) || days.find((d) => d.overlaps) || days.find((d) => d.today) || days[0];
+  return {
+    first, last, days, open: open.day,
+    long: all.filter(isLong).map((e) => ({ ...e, from: wallParts(e.start).day < first ? first : wallParts(e.start).day, to: lastDay(e) > last ? last : lastDay(e) })),
+    before: addDays(first, -7) >= range.from ? addDays(first, -7) : null, after: addDays(last, 7) <= range.to ? addDays(first, 7) : null,
+  };
+}
+
+const RANK = ['overlap', 'competition', 'camp', 'meeting'];
+// The most important thing on each day, without training and recovery: { day: { kind, id, title } }.
+function marksOf(store, from, to, now) {
+  const marks = {};
+  const set = (day, kind, e) => { if (day >= from && day <= to && (!marks[day] || RANK.indexOf(kind) < RANK.indexOf(marks[day].kind))) marks[day] = { kind, id: e.id, title: e.title }; };
+  const events = (store.data.cal ? live(store.data.cal) : []).map((e) => ({ e, first: wallParts(e.start).day })).filter((x) => x.first <= to && lastDay(x.e) >= from);
+  let running = [];
+  for (const { e, first } of events) {
+    const kind = kindOf(e.title);
+    if (RANK.includes(kind)) for (let d = first < from ? from : first; d <= lastDay(e) && d <= to; d = addDays(d, 1)) set(d, kind, e);
+    if (e.allDay) continue;
+    running = running.filter((o) => o.end > e.start);
+    // The event to name is the one that is not training.
+    for (const o of running) if (Date.parse(e.end) > now && Date.parse(o.end) > now && o.start < e.end) set(first, 'overlap', kind === 'meeting' ? e : o);
+    running.push(e);
+  }
+  return marks;
+}
+
+const monthDays = (month) => Array.from({ length: Number(addDays(`${addMonths(month, 1)}-01`, -1).slice(8)) }, (_, i) => addDays(`${month}-01`, i));
+const barsOf = (store, from, to) => (store.data.cal ? live(store.data.cal) : []).filter((e) => ['competition', 'camp'].includes(kindOf(e.title)) && wallParts(e.start).day <= to && lastDay(e) >= from)
+  .map((e) => ({ id: e.id, title: e.title, kind: kindOf(e.title), from: wallParts(e.start).day, to: lastDay(e) }));
+
+function monthWith(store, month, marks, range, now) {
+  const days = monthDays(month), today = wallParts(now).day;
+  return {
+    month, first: days[0], last: days.at(-1), days: days.map((day) => ({ day, today: day === today, known: day >= range.from && day <= range.to, mark: marks[day] || null })),
+    season: barsOf(store, days[0], days.at(-1)), overlaps: days.filter((d) => marks[d]?.kind === 'overlap'),
+    before: addDays(days[0], -1) >= range.from && month > wallParts(now).day.slice(0, 7) ? addMonths(month, -1) : null, after: addMonths(month, 2) <= addDays(range.to, 1).slice(0, 7) ? addMonths(month, 1) : null,
+  };
+}
+
+export function monthOf(store, month = wallParts(Date.now()).day.slice(0, 7), now = Date.now()) {
+  return monthWith(store, month, marksOf(store, `${month}-01`, monthDays(month).at(-1), now), rangeOf(store, now), now);
+}
+
+// Twelve months from this one. Meetings are left out here, so a day has an overlap, a competition, a camp or nothing.
+export function yearOf(store, now = Date.now()) {
+  const first = wallParts(now).day.slice(0, 7), range = rangeOf(store, now);
+  const marks = marksOf(store, `${first}-01`, addDays(`${addMonths(first, 12)}-01`, -1), now);
+  for (const d of Object.keys(marks)) if (marks[d].kind === 'meeting') delete marks[d];
+  return { months: Array.from({ length: 12 }, (_, i) => monthWith(store, addMonths(first, i), marks, range, now)), range };
 }
 
 // Everything the comparison needs: both events, how long they overlap, and the free times with their days.

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { applyEvents, readIcs, settings, wallParts, wallToDate } from './calendar.mjs';
+import { applyEvents, readIcs, settings, wallParts, wallToDate, yearWindow } from './calendar.mjs';
 import { calendarChanges } from './invites.mjs';
 import { gmailLink, outlookLink } from './links.mjs';
 import { importBuffer } from './mail.mjs';
@@ -9,6 +9,7 @@ import { readSentAnswers, setAnswer } from './status.mjs';
 const DAY = 86_400_000;
 const MAIL_DAYS = 14;
 const MAIL_MAX = 50;
+const WRITE_DAYS = 60; // federation events are copied into Google this far ahead
 
 export const PROVIDERS = {
   microsoft: {
@@ -167,24 +168,36 @@ export function createAccounts(store, { file, env = process.env, base, providers
     };
   }
 
+  // Remembers how far a calendar was read. Months that only now came into view, and what is over, are no news.
+  function news(p, changes, range) {
+    const { cal } = store.data;
+    const known = cal.range?.[p]?.to || new Date(now() + 60 * DAY).toISOString(); // 60 days: before the whole year was read
+    cal.range = { ...cal.range, [p]: range };
+    const today = new Date(now()).toISOString();
+    for (const c of changes) { const e = cal.events[c.id]; c.quiet = e.end < today || (c.type === 'added' && e.start >= known); }
+    return changes;
+  }
+
   async function readCalendar(p) {
-    const from = new Date(now() - DAY).toISOString(), to = new Date(now() + 60 * DAY).toISOString();
+    const { from, to } = yearWindow(now());
     const found = [];
     const links = new Map();
+    const series = new Map();
     if (p === 'google') {
       for (let page = ''; page !== undefined;) {
-        const q = new URLSearchParams({ singleEvents: 'true', timeMin: from, timeMax: to, maxResults: 250, ...(page && { pageToken: page }) });
+        const q = new URLSearchParams({ singleEvents: 'true', timeMin: from, timeMax: to, maxResults: 2500, ...(page && { pageToken: page }) });
         const r = await api(p, `${providers.google.api}/calendar/v3/calendars/primary/events?${q}`);
+        for (const e of r.items) if (e.recurringEventId) series.set(e.id, e.recurringEventId);
         found.push(...r.items.filter((e) => e.status !== 'cancelled' && e.start && !e.extendedProperties?.private?.g1copy).map(fromGoogle));
         page = r.nextPageToken;
       }
     } else {
-      const q = new URLSearchParams({ startDateTime: from, endDateTime: to, $top: 100, $select: 'id,iCalUId,subject,location,organizer,attendees,lastModifiedDateTime,isCancelled,isAllDay,start,end,responseStatus,webLink' });
+      const q = new URLSearchParams({ startDateTime: from, endDateTime: to, $top: 500, $select: 'id,seriesMasterId,iCalUId,subject,location,organizer,attendees,lastModifiedDateTime,isCancelled,isAllDay,start,end,responseStatus,webLink' });
       for (let url = `${providers.microsoft.api}/me/calendarView?${q}`; url;) {
         if (!url.startsWith(providers.microsoft.api)) throw new Error('Outlook: unexpected address for the next page');
         const r = await api(p, url, { headers: { prefer: 'outlook.timezone="UTC"' } });
         found.push(...r.value.map(fromGraph));
-        for (const e of r.value) links.set(e.id, outlookLink(e.webLink));
+        for (const e of r.value) { links.set(e.id, outlookLink(e.webLink)); if (e.seriesMasterId) series.set(e.id, e.seriesMasterId); }
         url = r['@odata.nextLink'];
       }
     }
@@ -198,8 +211,11 @@ export function createAccounts(store, { file, env = process.env, base, providers
     answered();
     const changes = applyEvents(store.data.cal, found.filter((e) => !e.declined), { origin: p, window: { from, to } });
     answered(); // also for events that were new or had moved
-    for (const e of Object.values(store.data.cal.events)) if (links.get(e.remote?.[p])) e.open = links.get(e.remote[p]);
-    return changes;
+    for (const e of Object.values(store.data.cal.events)) {
+      if (links.get(e.remote?.[p])) e.open = links.get(e.remote[p]);
+      if (series.get(e.remote?.[p])) e.series = series.get(e.remote[p]);
+    }
+    return news(p, changes, { from, to });
   }
 
   async function readLink() {
@@ -210,11 +226,11 @@ export function createAccounts(store, { file, env = process.env, base, providers
       text = await res.text();
     } catch (err) { throw new Error(`Outlook link: ${/^answered/.test(err.message) ? err.message : 'no connection'}`); } // never log the link: it opens the calendar
     if (!/^\s*BEGIN:VCALENDAR/.test(text) || !/END:VCALENDAR\s*$/.test(text)) throw new Error('Outlook link: this is not a calendar. Copy the ICS link, not the HTML link.');
-    const from = new Date(now() - DAY).toISOString(), to = new Date(now() + 60 * DAY).toISOString();
+    const { from, to } = yearWindow(now());
     const found = readIcs(text, new Date(now())).events.filter((e) => e.end > from && e.start < to && e.busy !== 'FREE').map(({ uid, exception, busy, ...e }) => ({
       ...e, remoteId: e.key, status: busy === 'TENTATIVE' ? 'tentative' : 'confirmed', content: JSON.stringify([e.title, e.start, e.end, e.location, busy, e.cancelled]),
     }));
-    return applyEvents(store.data.cal, found, { origin: 'microsoft', window: { from, to } });
+    return news('link', applyEvents(store.data.cal, found, { origin: 'microsoft', window: { from, to } }), { from, to });
   }
 
   /* ---------- writing: federation events into Google ---------- */
@@ -229,7 +245,7 @@ export function createAccounts(store, { file, env = process.env, base, providers
   async function writeGoogle() {
     const url = `${providers.google.api}/calendar/v3/calendars/primary/events`;
     for (const e of Object.values(store.data.cal.events)) {
-      if (Date.parse(e.end) < now() || Date.parse(e.start) > now() + 60 * DAY) continue;
+      if (Date.parse(e.end) < now() || Date.parse(e.start) > now() + WRITE_DAYS * DAY) continue;
       // Her own entry that turned out to be a federation meeting: only time and place follow.
       if (e.typedByHand && e.remote?.google) {
         const body = { start: when(e, 'start'), end: when(e, 'end'), location: e.location };
@@ -258,7 +274,7 @@ export function createAccounts(store, { file, env = process.env, base, providers
     link: () => (link ? { ok: linkOk, lastSync: saved.link?.lastSync, error: saved.link?.error } : null),
     anyActive: () => Object.values(saved).some((a) => a.active),
     activate(p) { if (!saved[p]) return false; saved[p].active = true; saved[p].first = true; persist(); return true; },
-    disconnect(p) { delete saved[p]; persist(); },
+    disconnect(p) { delete saved[p]; delete store.data.cal?.range?.[p]; persist(); store.save(); },
     forgetMail() { for (const a of Object.values(saved)) Object.assign(a, { seen: [], first: true }); persist(); },
     // Mail first, so an invitation is linked to its email before the calendar shows it.
     async sync(readMails) {

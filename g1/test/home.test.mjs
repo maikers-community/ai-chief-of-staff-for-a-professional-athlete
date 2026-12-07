@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { dismiss } from '../lib/actions.mjs';
 import { prepareBrief, setGoal } from '../lib/brief.mjs';
+import { addCountdown, changeCountdown, countdownSuggestions, countdownsOf, removeCountdown } from '../lib/countdown.mjs';
+import { kindOf, yearWindow } from '../lib/calendar.mjs';
+import { monthOf, rangeOf, weekOf, yearOf } from '../lib/home.mjs';
 import { briefStatus, dayOf, daysOf, dayWord, decisions, goalOf, homeOf, overlapOf, summaryOf } from '../lib/home.mjs';
 import { importPath } from '../lib/mail.mjs';
 import { seedCalendar, syncInvites } from '../lib/invites.mjs';
@@ -95,4 +98,69 @@ test('home: the state of a brief, and her goal before a suggestion', async (t) =
   assert.deepEqual(goalOf(e), { own: false, text: 'Agree on a date', emailId: 'x', quote: 'q' });
   setGoal(store, e, 'Mine');
   assert.deepEqual(goalOf(e), { own: true, text: 'Mine' });
+});
+
+test('calendar: kinds, and any week with long events apart', async (t) => {
+  const store = await start(t, 'demo/1-invitation.eml');
+  assert.deepEqual(['Indoor race', 'Hallenwettkampf', 'Training camp', 'Trainingslager', 'Krafttraining', 'Recovery', 'Dinner on the terrace', 'Campaign call'].map(kindOf), ['competition', 'competition', 'camp', 'camp', 'training', 'recovery', 'meeting', 'meeting']);
+  const week = weekOf(store);
+  assert.deepEqual([week.first, week.last, week.open, week.after], ['2026-12-07', '2026-12-13', '2026-12-10', '2026-12-14']);
+  assert.equal(weekOf(store, '2026-12-07', NOW.getTime(), true).open, '2026-12-07');
+  const camp = weekOf(store, '2027-01-13');
+  assert.equal(camp.open, '2027-01-11');
+  assert.deepEqual(camp.long.map((e) => [e.kind, e.from, e.to]), [['camp', '2027-01-11', '2027-01-17']]);
+  assert.ok(camp.days.every((d) => d.known && d.events.every((e) => e.kind !== 'camp')));
+  assert.ok(weekOf(store, '2027-11-30').days.some((d) => d.events.some((e) => e.title === 'Morning training'))); // repeating events reach the end
+  assert.equal(weekOf(store, '2027-11-30').after, null);
+  assert.equal(weekOf(store, '2026-12-01').before, null);
+});
+
+test('calendar: month and year show what matters, and what was not read', async (t) => {
+  const store = await start(t, 'demo/1-invitation.eml');
+  const marks = (m) => Object.fromEntries(m.days.filter((d) => d.mark).map((d) => [d.day, d.mark.kind]));
+  const december = marks(monthOf(store));
+  assert.equal(december['2026-12-10'], 'overlap');
+  assert.equal(december['2026-12-09'], 'meeting');
+  assert.equal(december['2026-12-08'], undefined); // only training
+  const year = yearOf(store);
+  assert.equal(year.months.length, 12);
+  assert.deepEqual([year.months[0].month, year.months[11].month, year.range.complete], ['2026-12', '2027-11', true]);
+  assert.deepEqual(marks(year.months[0]), { '2026-12-10': 'overlap' });
+  assert.equal(Object.values(marks(year.months[1])).filter((k) => k === 'camp').length, 7);
+  assert.deepEqual(year.months[1].season.map((s) => [s.kind, s.from, s.to]), [['camp', '2027-01-11', '2027-01-17'], ['competition', '2027-01-23', '2027-01-23']]);
+  assert.deepEqual([year.months[0].before, year.months[11].after, year.months[10].after], [null, null, '2027-11']);
+  // One source was read less far.
+  store.data.cal.range = { google: yearWindow(NOW), link: { ...yearWindow(NOW), to: '2027-03-01T00:00:00.000Z' } };
+  assert.deepEqual([rangeOf(store).to, rangeOf(store).complete], ['2027-02-28', false]);
+  assert.ok(yearOf(store).months[3].days.every((d) => !d.known));
+});
+
+test('countdowns: her own and from the calendar', async (t) => {
+  const store = await start(t);
+  const offered = countdownSuggestions(store);
+  assert.deepEqual(offered.slice(0, 2).map((s) => s.title), ['Trainingslager', 'Indoor race']);
+  assert.equal(offered.length, 4);
+  assert.ok(!offered.some((s) => /training$|Teamcall|Recovery/.test(s.title)));
+  assert.equal(addCountdown(store, { title: 'Trip', date: '2026-12-06' }).message, 'Choose a day from today on.');
+  assert.equal(addCountdown(store, { title: 'Trip', date: '2027-02-30' }).ok, false);
+  assert.equal(addCountdown(store, { title: ' ', date: '2026-12-08' }).ok, false);
+  const trip = addCountdown(store, { title: 'Trip', date: '2026-12-08' }).id;
+  const race = offered[1];
+  assert.ok(addCountdown(store, { eventId: race.eventId }).ok);
+  assert.equal(addCountdown(store, { eventId: race.eventId }).ok, false);
+  assert.ok(!countdownSuggestions(store).some((s) => s.eventId === race.eventId));
+  let c = countdownsOf(store);
+  assert.deepEqual([c.large.title, c.large.text, c.others[0].text], ['Indoor race', '47 days', 'Tomorrow']);
+  assert.ok(changeCountdown(store, trip, { title: 'Trip home', date: '2026-12-07', large: true }).ok);
+  c = countdownsOf(store);
+  assert.deepEqual([c.large.title, c.large.text], ['Trip home', 'Today']);
+  assert.equal(countdownsOf(store, NOW.getTime() + 86_400_000).all.length, 1); // gone the day after
+  assert.equal(countdownsOf(store, Date.parse('2026-12-07T23:30:00Z')).large.days, 46); // already Tuesday in Berlin
+  const e = store.data.cal.events[race.eventId];
+  Object.assign(e, { start: '2027-01-24T14:00:00.000Z', end: '2027-01-24T17:00:00.000Z' });
+  assert.equal(countdownsOf(store).all.at(-1).text, '48 days');
+  e.status = 'cancelled';
+  assert.equal(countdownsOf(store).all.length, 1);
+  assert.ok(removeCountdown(store, trip).ok);
+  assert.equal(countdownsOf(store).large, null);
 });

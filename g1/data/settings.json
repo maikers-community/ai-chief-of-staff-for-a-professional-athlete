@@ -3,11 +3,10 @@
   "protectedWords": [
     "training",
     "recovery",
-    "regeneration",
-    "race",
-    "wettkampf",
-    "competition"
+    "regeneration"
   ],
+  "competitionWords": ["race", "wettkampf", "competition"],
+  "campWords": ["camp", "trainingslager"],
   "meetingHours": {
     "from": "09:00",
     "to": "18:00"

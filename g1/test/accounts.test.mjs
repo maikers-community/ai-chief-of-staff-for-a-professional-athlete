@@ -136,6 +136,25 @@ test('sync: an emailed invitation asks once, also when the calendar had it first
   }
 });
 
+test('sync: a whole year, without a flood from a series or from months that come into view', async () => {
+  const { c, store, sync } = await setup();
+  c.google.push(google('t1', 'Intensive training', '2026-12-10T14:00:00+01:00', '2026-12-10T16:30:00+01:00'));
+  await sync();
+  const asked = new URL(c.calls.findLast((x) => x.url.includes('calendarView')).url).searchParams;
+  assert.ok(asked.get('startDateTime') < '2026-12-01' && asked.get('endDateTime') > '2027-12-01');
+  const date = (i) => new Date(Date.parse('2026-12-14T12:00:00Z') + i * 7 * 86_400_000).toISOString().slice(0, 10);
+  const weekly = Array.from({ length: 40 }, (_, i) => outlook(`w${i}`, 'Weekly call', `${date(i)}T12:00:00`, `${date(i)}T12:30:00`, { seriesMasterId: 'W', responseStatus: { response: 'notResponded' } }));
+  c.outlook.push(...weekly);
+  assert.deepEqual((await sync()).map((n) => n.type), ['added']);
+  assert.equal(Object.values(store.data.actions).length, 1);
+  // Saved by a version that read 60 days: what lies behind them is no news.
+  delete store.data.cal.range;
+  c.outlook.push(outlook('far', 'Far meeting', '2027-08-02T09:00:00', '2027-08-02T10:00:00'), outlook('old', 'Past meeting', '2026-12-02T09:00:00', '2026-12-02T10:00:00'));
+  assert.deepEqual(await sync(), []);
+  c.outlook.push(outlook('far2', 'New far meeting', '2027-08-03T09:00:00', '2027-08-03T10:00:00'));
+  assert.deepEqual((await sync()).map((n) => n.type), ['added']);
+});
+
 test('sync: one broken account does not stop or empty the other', async () => {
   const { c, store, accounts, sync, later } = await setup();
   c.outlook.push(outlook('o1', 'Schulung', '2026-12-15T09:30:00', '2026-12-15T10:30:00'));

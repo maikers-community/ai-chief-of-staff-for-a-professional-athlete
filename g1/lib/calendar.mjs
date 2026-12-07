@@ -5,7 +5,6 @@ export const settings = JSON.parse(fs.readFileSync(new URL('../data/settings.jso
 const TZ = settings.timeZone;
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
-const HORIZON_DAYS = 180; // repeating events are written out this far ahead
 
 // Outlook uses its own zone names.
 const WINDOWS = {
@@ -31,6 +30,14 @@ export function wallToDate(day, time = '00:00', zone = TZ) {
   return new Date(t);
 }
 
+export const addDays = (day, n) => new Date(Date.parse(`${day}T12:00Z`) + n * DAY).toISOString().slice(0, 10);
+export const addMonths = (month, n) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + n, 1)).toISOString().slice(0, 7);
+// What is read from every calendar: twelve months from this one, with the full weeks at both ends.
+export function yearWindow(now = Date.now()) {
+  const month = wallParts(now).day.slice(0, 7);
+  return { from: wallToDate(addDays(`${month}-01`, -6)).toISOString(), to: wallToDate(addDays(`${addMonths(month, 12)}-01`, 6)).toISOString() };
+}
+
 const two = (n) => String(n).padStart(2, '0');
 function toIso(t, tzid) {
   const day = `${t.year}-${two(t.month)}-${two(t.day)}`;
@@ -47,7 +54,7 @@ export function readIcs(text, now = new Date()) {
   const root = new ICAL.Component(ICAL.parse(text));
   const method = String(root.getFirstPropertyValue('method') || 'PUBLISH').toUpperCase();
   for (const z of root.getAllSubcomponents('vtimezone')) ICAL.TimezoneService.register(z);
-  const from = now.getTime() - 7 * DAY, to = now.getTime() + HORIZON_DAYS * DAY;
+  const [from, to] = Object.values(yearWindow(now)).map(Date.parse);
   const events = [], series = [];
 
   const base = (c) => {
@@ -94,8 +101,14 @@ export function readIcs(text, now = new Date()) {
 const newer = (a, b) => a.seq > b.seq || (a.seq === b.seq && a.stamp > b.stamp);
 const words = (s) => new Set(s.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').match(/[a-z0-9]{4,}/g) || []);
 const sharesWord = (a, b) => [...words(a)].some((w) => [...words(b)].some((x) => x.includes(w) || w.includes(x)));
-export const isProtected = (title) => settings.protectedWords.some((w) => title.toLowerCase().includes(w));
-export const live = (cal) => Object.values(cal.events).filter((e) => e.status !== 'cancelled').sort((a, b) => a.start.localeCompare(b.start));
+// Short words count only alone: "race" is not in "terrace", "camp" is not in "campaign". Long ones also inside German compounds.
+const hasWord = (title, list) => list.some((w) => (w.length > 4 ? title.toLowerCase().includes(w) : new RegExp(`\\b${w}s?\\b`, 'i').test(title)));
+export const kindOf = (title) => (hasWord(title, settings.competitionWords) ? 'competition' : hasWord(title, settings.campWords) ? 'camp'
+  : /recovery|regeneration/i.test(title) ? 'recovery' : hasWord(title, settings.protectedWords) ? 'training' : 'meeting');
+export const isProtected = (title) => kindOf(title) !== 'meeting';
+export const byStart = (a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0);
+export const live = (cal) => Object.values(cal.events).filter((e) => e.status !== 'cancelled').sort(byStart);
+export const isRepeating = (e) => Boolean(e.series) || e.keys.some((k) => k.includes('|'));
 
 // Applies one ICS file to the calendar. Nothing is ever deleted: cancelled events stay, marked.
 export function applyIcs(cal, text, { origin, source = null, now = new Date() }) {
@@ -160,7 +173,7 @@ export function applyIcs(cal, text, { origin, source = null, now = new Date() })
 
 export function conflictsOf(cal, e) {
   if (e.allDay || e.status === 'cancelled') return [];
-  return live(cal).filter((o) => o.id !== e.id && !o.allDay && o.start < e.end && e.start < o.end).map((o) => ({ ...o, protected: isProtected(o.title) }));
+  return Object.values(cal.events).filter((o) => o.status !== 'cancelled' && o.id !== e.id && !o.allDay && o.start < e.end && e.start < o.end).sort(byStart).map((o) => ({ ...o, protected: isProtected(o.title) }));
 }
 
 // What else is on the day of a possible time, for the comparison page.

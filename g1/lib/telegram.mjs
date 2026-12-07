@@ -9,7 +9,8 @@ import { statusOf } from './status.mjs';
 import { ranked } from './triage.mjs';
 
 const OWNER_LABEL = { athlete: 'You decide', manager: 'Manager', none: 'No action' };
-const HELP = '/brief: what matters now\n/prep: prepare for a meeting\n/week: your next 7 days\n/all: all emails';
+const COMMANDS = { today: 'open your day', brief: 'what matters now', prep: 'prepare for a meeting', week: 'your next 7 days', all: 'all emails' };
+const HELP = Object.entries(COMMANDS).map(([k, v]) => `/${k}: ${v}`).join('\n');
 const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 const sameText = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
@@ -322,6 +323,7 @@ export function createBot(store, { token, api = 'https://api.telegram.org', publ
       store.data.ownerId = msg.from.id;
       store.save();
       log('Telegram: paired.');
+      await setMenu();
       await say(`Connected. I only answer you. I never send emails: you answer in Gmail or Outlook, and I show the status.\n\n${HELP}`);
       return bot.sendBrief();
     }
@@ -346,7 +348,7 @@ export function createBot(store, { token, api = 'https://api.telegram.org', publ
       const next = upcoming(store).filter((e) => briefState(store, e).mails.length).slice(0, 6);
       return next.length ? say('Which meeting?', next.map((e) => [{ text: cut(`${fmtDay(e.start)}, ${fmtTime(e.start)} · ${e.title}`, 60), callback_data: `prep:${e.id}` }])) : say('No meetings with emails in the next two weeks.');
     }
-    if (text === '/today') return say(agenda(1));
+    if (text === '/today') return say(`${summaryOf(store).text}\n\n${agenda(1)}`, publicUrl ? [[pageButton('Open Today', '/')]] : undefined);
     if (text === '/week') return say(agenda(7));
     if (text === '/all') {
       const all = ranked(store);
@@ -430,12 +432,21 @@ export function createBot(store, { token, api = 'https://api.telegram.org', publ
   bot.sendLoginCode = (code) => say(`Login code: ${code}\nValid for 5 minutes. If you did not ask for it, ignore this message.`);
   bot.ready = () => Boolean(bot.username && store.data.ownerId);
 
+  // A command can only answer with a message. The button beside the text field opens the page itself.
+  async function setMenu() {
+    try {
+      await call('setMyCommands', { commands: Object.entries(COMMANDS).map(([command, v]) => ({ command, description: v[0].toUpperCase() + v.slice(1) })) });
+      if (store.data.ownerId) await call('setChatMenuButton', { chat_id: store.data.ownerId, menu_button: publicUrl ? { type: 'web_app', ...pageButton('Today', '/') } : { type: 'commands' } });
+    } catch (err) { log(err.message); }
+  }
+
   bot.start = async () => {
     while (!stopped) {
       try {
         if (!bot.username) {
           bot.username = (await call('getMe')).username;
           bot.refreshCards();
+          setMenu();
           log(store.data.ownerId ? `Telegram: @${bot.username} is running.` : `Telegram: open this link on your phone to pair:\n  https://t.me/${bot.username}?start=${pairing.code}`);
         }
         const updates = await call('getUpdates', { offset: store.data.tgOffset, timeout: 25, allowed_updates: ['message', 'callback_query'] }, abort.signal);

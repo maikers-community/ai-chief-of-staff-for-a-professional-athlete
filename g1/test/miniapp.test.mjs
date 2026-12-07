@@ -110,6 +110,9 @@ test('mini app: short conflict card, compare, pick, and the card follows the sta
   assert.match(edits()[0].text, /You picked Tue 8 Dec, 10:30\.\n\nNot answered yet$/);
   await bot.refreshCards();
   assert.equal(edits().length, 1); // nothing new, nothing edited
+  await bot.handle({ message: { text: '/today', from: { id: 7 }, chat: { id: 7, type: 'private' } } });
+  assert.match(calls.at(-1).text, /^Thursday's Kadergespräch overlaps[\s\S]+\n\nToday\n/);
+  assert.equal(calls.at(-1).reply_markup.inline_keyboard[0][0].web_app.url, 'https://app.test/app?to=%2F');
   setAnswer(store, store.data.cal.events[a.eventId], 'declined', 'Outlook');
   await bot.refreshCards();
   assert.match(edits()[1].text, /Declined in Outlook/);

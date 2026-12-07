@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { applyIcs, conflictsOf, fmtDay, fmtTime, freeSlots, isOwn, settings } from './calendar.mjs';
+import { applyIcs, conflictsOf, fmtDay, fmtTime, freeSlots, isOwn, settings, yearWindow } from './calendar.mjs';
 
 const file = (n) => fs.readFileSync(new URL(`../data/calendars/${n}.ics`, import.meta.url), 'utf8');
 export const isGerman = (s) => /\b(und|ich|bitte|der|die|liebe|hier|zum|aus)\b/i.test(s);
@@ -8,7 +8,7 @@ export const isGerman = (s) => /\b(und|ich|bitte|der|die|liebe|hier|zum|aus)\b/i
 // First run: her Google calendar, then the federation's Microsoft calendar on top.
 export function seedCalendar(store, now = new Date()) {
   if (store.data.cal) return;
-  store.data.cal = { events: {}, read: [] };
+  store.data.cal = { events: {}, read: [], range: { sample: yearWindow(now) } };
   applyIcs(store.data.cal, file('google'), { origin: 'google', now });
   applyIcs(store.data.cal, file('microsoft'), { origin: 'microsoft', now });
   store.save();
@@ -101,12 +101,17 @@ export function describeInvite(store, a) {
 export function calendarChanges(store, changes, now = new Date()) {
   const { cal, actions } = store.data;
   const notices = [];
+  const told = new Set();
   for (const c of changes) {
     const e = cal.events[c.id];
+    // A series is one question and one notice, not one for every date.
+    const again = c.type === 'added' && e.series && (told.has(e.series) || Object.values(actions).some((a) => a.kind === 'invite' && a.eventId !== e.id && cal.events[a.eventId]?.series === e.series));
+    if (e.series && c.type === 'added') told.add(e.series);
     const open = Object.values(actions).find((a) => a.kind === 'invite' && a.eventId === e.id && a.status === 'pending');
     if (c.type === 'cancelled' && open) { open.status = 'closed'; settle(store, open.threadId, 'Cancelled by the organiser'); }
-    const ask = ['added', 'moved'].includes(c.type) && e.status === 'tentative' && e.organizer && !isOwn(e.organizer) && e.end > now.toISOString();
+    const ask = !again && ['added', 'moved'].includes(c.type) && e.status === 'tentative' && e.organizer && !isOwn(e.organizer) && e.end > now.toISOString();
     if (ask || (open && e.status !== 'cancelled')) inviteFor(store, e, open?.threadId || `cal:${e.id}`, open ? open.german : isGerman(e.title), now);
+    if (c.quiet || again) continue;
     if (['added', 'moved', 'cancelled', 'linked'].includes(c.type)) notices.push({ type: c.type, eventId: e.id, before: c.before, emailId: e.sources.at(-1) });
     if (settings.whereaboutsReminder && c.placeMoved && e.status !== 'cancelled' && e.location && !/^(online|https?:|microsoft teams)/i.test(e.location)) notices.push(placeNotice(e, c, e.sources.at(-1), now));
   }
