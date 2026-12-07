@@ -17,6 +17,9 @@ export function measure() {
   // No text is cut off, except where the design cuts it on purpose.
   for (const e of all) if (e.matches('h1,h2,h3,.btn,.status,.row-side,.day-summary,.point,.draft-text') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') out.push(`Text is wider than its box: ${label(e)}`);
 
+  // No empty boxes.
+  for (const e of all) if (e.matches('.draft-text:not(textarea),blockquote,.notice,.row-main,.btn') && !e.textContent.trim()) out.push(`An empty box: ${label(e)}`);
+
   // Everything she can tap is 44px high. Words inside the sentence are the exception.
   for (const e of all) if (e.matches('a,button,summary,textarea,select,.switch-row,.field input,.day>label') && !e.matches('.fact')) {
     const { height } = e.getBoundingClientRect();

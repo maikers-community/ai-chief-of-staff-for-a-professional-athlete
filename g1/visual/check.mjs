@@ -73,6 +73,14 @@ async function scenarios() {
   const allDay = 'BEGIN:VEVENT\r\nUID:f2\r\nDTSTAMP:20261207T080000Z\r\nDTSTART;VALUE=DATE:20261207\r\nDTEND;VALUE=DATE:20261209\r\nSUMMARY:Medientage\r\nLOCATION:Musterstadt\r\nEND:VEVENT\r\n';
   const two = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\n${ics('f1', '20261208T143000', '20261208T170000', 'Sponsorentermin')}${allDay}END:VCALENDAR\r\n`;
   calendarChanges(full, applyIcs(full.data.cal, two, { origin: 'microsoft' }));
+  // Seen on a phone: an accepted meeting on top of training, from an invitation without a message.
+  const blank = await sample();
+  const only = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\n${ics('n1', '20261208T143000', '20261208T170000', 'Meeting')}END:VCALENDAR\r\n`;
+  applyIcs(blank.data.cal, only, { origin: 'microsoft', source: 'n1' });
+  const outlook = { app: 'Outlook', url: 'https://outlook.live.com/owa/?ItemID=x' };
+  blank.data.emails.n1 = { id: 'n1', threadId: 'n1', from: 'Max Muster <m@verband.test>', to: 'mara@maratestfeld.test', replyTo: 'm@verband.test', subject: 'Meeting', date: '2026-12-07T08:00:00.000Z', text: '', ics: only, open: outlook };
+  Object.assign(event(blank, 'Meeting'), { status: 'confirmed', open: outlook });
+  for (const e of Object.values(blank.data.cal.events)) if (e.origin === 'google') e.edit = { app: 'Google Calendar', url: 'https://www.google.com/calendar/event?eid=x&authuser=x' };
   // Countdowns: from the calendar, her own, today and tomorrow, more than four.
   for (const s of countdownSuggestions(overlap).slice(0, 2)) addCountdown(overlap, { eventId: s.eventId });
   addCountdown(overlap, { title: 'Trip home', date: '2026-12-20' });
@@ -80,7 +88,7 @@ async function scenarios() {
   addCountdown(hard, { title: 'Qualifikationsnormfristverlängerungsantrag', date: '2026-12-08' });
   // One calendar was not read to the end.
   hard.data.cal.range = { google: { from: '2026-11-30T23:00:00.000Z', to: '2027-02-14T23:00:00.000Z' } };
-  return { overlap, picked, quiet, hard, full };
+  return { overlap, picked, quiet, hard, full, blank };
 }
 
 // ---- Screens ----
@@ -94,6 +102,9 @@ function screensOf(name, store) {
   if (name === 'hard') list.push(['calendar-not-read', at('week', '2027-02-15')], ['calendar-half-read', at('month', '2027-02')]);
   const all = decisions(store);
   const drawers = all.slice(0, 3).map((d, i) => [`today-drawer-${i + 1}`, '/', opener(`m-${d.key}`)]);
+  const settled = Object.values(store.data.cal.events).filter((e) => e.sources.length && e.end > new Date().toISOString() && e.status !== 'cancelled' && !Object.values(store.data.actions).some((a) => a.eventId === e.id && a.status === 'pending') && weekOf(store).days.some((d) => d.day === weekOf(store).open && d.events.some((x) => x.id === e.id)));
+  for (const e of settled.slice(0, 1)) drawers.push(['calendar-settled-meeting', '/calendar', async (page) => { await page.locator('.day-list:visible button.row', { hasText: e.title }).last().click(); await page.locator('.drawer:popover-open').waitFor(); }]);
+  if (name === 'blank') list.push(['mail-without-text', '/mail/n1']);
   const own = weekOf(store).days.find((d) => d.day === weekOf(store).open).events.map((x) => store.data.cal.events[x.id]).find((e) => e.edit && e.end > new Date().toISOString() && briefStatus(store, e) === null);
   if (own) drawers.push(['calendar-change-training', '/calendar', opener(`event-${own.id}`)]);
   if (['overlap', 'quiet'].includes(name) || LIVE) drawers.push(['countdown-add', '/', opener('c-add')]);
@@ -199,6 +210,16 @@ async function walk() {
       await page.getByText('Draft saved.').waitFor();
       mailPage = `${base}/mail/${d.emailId}`;
       return store.data.actions[d.actionId].body === 'My own words';
+    });
+    await step('An answered meeting can still be written about, in the app', async () => {
+      const e = event(store, 'Kadergespräch');
+      events.length = 0;
+      await page.goto(`${base}/calendar`);
+      await page.locator('.day-list:visible button.row', { hasText: e.title }).click();
+      await page.locator('.drawer:popover-open [data-write]').click();
+      await page.waitForTimeout(50);
+      const mail = JSON.parse(Buffer.from(events.find(([t]) => t === 'web_app_open_link')[1].url.split('#')[1], 'base64url'));
+      return mail.to === e.organizer && mail.body === '' && mail.app === 'Gmail';
     });
     await step('Year, month, day, and back again', async () => {
       await page.goto(`${base}/calendar`);

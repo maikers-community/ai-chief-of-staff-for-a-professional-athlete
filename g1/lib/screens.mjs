@@ -80,7 +80,7 @@ export function createScreens(store, { accounts }) {
   // data-pick: the script tells the server which time she picked when she copies or opens.
   const webLink = (to, text, cls, choice = '') => `<a class="btn ${cls} text-strong" href="${esc(to.url)}" target="_blank" rel="noopener noreferrer" data-open${choice && ` data-pick="${choice}"`}>${text}</a>`;
   // The script builds the link when she taps, from the text as it is then. See /go in web.mjs.
-  const writeLink = (a, to, text, choice = '') => `<a class="btn btn-main text-strong" href="/go" target="_blank" data-write="${text}" data-app="${to.app}" data-to="${esc(a.to)}" data-subject="${esc(a.subject)}" data-web="${esc(to.url)}"${choice && ` data-pick="${choice}"`}>Open in ${to.app}</a>`;
+  const writeLink = (a, to, text, choice = '', { cls = 'btn-main', label = `Open in ${to.app}` } = {}) => `<a class="btn ${cls} text-strong" href="/go" target="_blank" data-write="${text}" data-app="${to.app}" data-to="${esc(a.to)}" data-subject="${esc(a.subject)}" data-web="${esc(to.url)}"${choice && ` data-pick="${choice}"`}>${label}</a>`;
 
   function draft(a, body, id, choice = '') {
     const to = answerIn(a);
@@ -135,14 +135,30 @@ export function createScreens(store, { accounts }) {
       ${to ? webLink(to, `Answer in ${to.app}`, 'btn-main btn-wide') : `<p class="text-label soft">${NO_LINK}</p>`}${status(statusOf(m.a))}<p class="text-label live" role="status"></p>${dismissButton}</form>`;
   }
 
+  // An invitation often comes without a message. Then there is nothing to unfold, only where it is.
+  const onWeb = (mail, icon = '') => (mail.open ? `<a class="source-link" href="${esc(mail.open.url)}" target="_blank" rel="noopener noreferrer" data-open>${icon}Original in ${mail.open.app} on the web</a>` : '');
+  const NO_TEXT = (mail) => (mail.ics ? 'The invitation came without a message.' : 'This email has no text.');
   function original(mail, isOpenNow) {
     if (!mail) return '';
+    if (!mail.text.trim()) return `<div class="original text-label"><p class="soft">${NO_TEXT(mail)}</p>${onWeb(mail, ico('mail'))}</div>`;
+    const more = Object.values(emails()).some((o) => o.threadId === mail.threadId && o.id !== mail.id);
     return `<details class="original"${isOpenNow ? ' open' : ''}><summary class="text-label">${ico('mail')}Original email</summary><p class="draft-text text-body">${esc(mail.text)}</p>
-      <p class="links text-label"><a class="source-link" href="/mail/${mail.id}">Whole conversation</a>${mail.open ? `<a class="source-link" href="${esc(mail.open.url)}" target="_blank" rel="noopener noreferrer" data-open>${mail.open.app} on the web</a>` : ''}</p></details>`;
+      <p class="links text-label">${more ? `<a class="source-link" href="/mail/${mail.id}">Whole conversation</a>` : ''}${onWeb(mail)}</p></details>`;
   }
   // Her own events are changed in her calendar, not here. The next sync brings the new time back.
   const canChange = (e) => Boolean(e.edit) && e.status !== 'cancelled' && e.end > new Date().toISOString();
   const changeBody = (e) => `<div class="stack"><p class="text-body">Move or delete it in Google Calendar.${e.series ? ' Google asks whether you mean only this day or all of them.' : ''} It changes here about a minute later.</p>${webLink(e.edit, 'Change in Google Calendar', 'btn-main btn-wide')}</div>`;
+  // A meeting that is already answered, or needs no answer. She can still move her training, or write to the other side.
+  function meetingBody(e, main) {
+    if (e.status === 'cancelled' || e.end <= new Date().toISOString()) return '';
+    const clash = clashOf(e), over = clash.length && overlapSpan(e, clash), movable = clash.filter(canChange), to = openIn(store, { eventId: e.id });
+    const write = e.organizer && !isOwn(e.organizer) && canWrite(to);
+    if (!over && !write) return '';
+    const button = (first) => (main && first ? 'btn-main btn-wide' : 'btn-wide');
+    return `<div class="stack">${over ? `<p class="text-body">Overlaps with ${esc(over.with.title)} for ${over.words}.</p>` : ''}
+      ${movable.map((c, i) => webLink(c.edit, `Move ${esc(c.title)}`, button(!i))).join('')}
+      ${write ? `<div class="draft"><p id="w-${e.id}" hidden></p>${writeLink({ to: e.organizer, subject: `Re: ${e.title}` }, to, `w-${e.id}`, '', { cls: button(!movable.length), label: `Write in ${to.app}` })}<p class="text-label live" role="status"></p></div>` : ''}</div>`;
+  }
   const sourceOf = (e) => emails()[e.sources.at(-1)];
   const hasBrief = (e) => !['empty', null].includes(briefStatus(store, e));
 
@@ -187,10 +203,10 @@ export function createScreens(store, { accounts }) {
     const a = inviteOf(store, e.id);
     const add = (id, make) => { if (!drawers.has(id)) drawers.set(id, make()); return id; };
     if (a?.status === 'pending' && e.status !== 'cancelled') { const m = ofInvite(a); return add(idOf(m), () => matterDrawer(m, csrf, back)); }
-    if (hasBrief(e)) return add(`brief-${e.id}`, () => drawer(`brief-${e.id}`, e.title, [fmtWhen(e), e.location].filter(Boolean).join(', '), `${briefBody(e, csrf)}${canChange(e) ? `<p class="brief-part">${webLink(e.edit, 'Change in Google Calendar', 'btn-wide')}</p>` : ''}`));
+    if (hasBrief(e)) return add(`brief-${e.id}`, () => drawer(`brief-${e.id}`, e.title, [fmtWhen(e), e.location].filter(Boolean).join(', '), `${clashOf(e).length ? `<div class="brief-old">${meetingBody(e, false)}</div>` : ''}${briefBody(e, csrf)}${canChange(e) ? `<p class="brief-part">${webLink(e.edit, 'Change in Google Calendar', 'btn-wide')}</p>` : ''}`));
     if (canChange(e)) return add(`event-${e.id}`, () => drawer(`event-${e.id}`, e.title, [fmtWhen(e), e.location].filter(Boolean).join(', '), changeBody(e)));
     const mail = sourceOf(e);
-    return mail && add(`event-${e.id}`, () => drawer(`event-${e.id}`, e.title, [fmtWhen(e), e.location].filter(Boolean).join(', '), `${a ? status(statusOf(a)) : ''}${original(mail, true)}`));
+    return mail && add(`event-${e.id}`, () => drawer(`event-${e.id}`, e.title, [fmtWhen(e), e.organizer && !isOwn(e.organizer) && (e.organizerName || e.organizer), e.location].filter(Boolean).join(', '), `<div class="stack">${a ? status(statusOf(a)) : ''}${meetingBody(e, true)}</div>${original(mail, !clashOf(e).length)}`));
   }
 
   function eventRow(e, csrf, drawers, { back = 'calendar', side = '', when = '' } = {}) {
@@ -429,7 +445,7 @@ export function createScreens(store, { accounts }) {
     const last = a || actionFor(store, mail.threadId);
     const others = Object.values(emails()).filter((o) => o.threadId === mail.threadId && o.id !== mail.id).sort((x, y) => x.date.localeCompare(y.date));
     const e = a?.kind === 'invite' && cal().events[a.eventId];
-    const body = `<div class="stack">${item?.suspicious ? notice('suspicious', 'This email looks suspicious', 'Nothing it asks for was done.') : ''}<p class="draft-text text-body">${esc(mail.text)}</p>${mail.open ? `<a class="source-link text-label" href="${esc(mail.open.url)}" target="_blank" rel="noopener noreferrer" data-open>${ico('mail')}${mail.open.app} on the web</a>` : ''}</div>
+    const body = `<div class="stack">${item?.suspicious ? notice('suspicious', 'This email looks suspicious', 'Nothing it asks for was done.') : ''}${mail.text.trim() ? `<p class="draft-text text-body">${esc(mail.text)}</p>` : `<p class="text-body soft">${NO_TEXT(mail)}</p>`}${mail.open ? `<p class="text-label">${onWeb(mail, ico('mail'))}</p>` : ''}</div>
       <div id="draft">${a ? `<section class="section">${e ? `<h2 class="text-heading">${esc(e.title)}</h2><p class="text-label soft section-head">${esc(fmtWhen(e))}</p>${inviteForm(ofInvite(a), csrf, 'mail')}` : mailForm(a, csrf, 'mail')}</section>` : last ? `<p class="section">${status(statusOf(last))}</p>` : ''}</div>
       ${others.length ? section('Same conversation', rows(others.map((o) => row({ title: nameOf(o.from), sub: `<span class="row-line text-label soft">${esc(o.subject)}</span>`, side: fmtDay(o.date), href: `/mail/${o.id}` })))) : ''}`;
     return single(mail.subject, `${esc(nameOf(mail.from))}, ${esc(fmtDay(mail.date))} ${fmtTime(mail.date)}<br>To ${esc(nameOf(mail.to))}`, body, note);
