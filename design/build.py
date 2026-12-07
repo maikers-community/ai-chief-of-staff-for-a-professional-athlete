@@ -2,6 +2,7 @@
 import json, math, pathlib, datetime
 from icons import P as ICONS, NAMES, ico
 from docs import DOCS, SUB, README
+import calendar_year as Y
 ROOT = pathlib.Path(__file__).parent; P = ROOT/'project'
 def w(path, text):
     f = P/path; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(text.strip()+'\n')
@@ -20,6 +21,7 @@ C = [ # name, light, dark, usage
 ]
 S = [ # name, size, line, weight, tracking, sample, usage
 ('text-large','34px','41px',700,'-0.01em','Today',"Page title, once per page."),
+('text-count','72px','72px',700,'-0.03em','47','The number of the main countdown, once per page.'),
 ('text-summary','26px','34px',600,'-0.015em',"Thursday's squad meeting overlaps with training.","The Summary sentence, once per page."),
 ('text-heading','20px','25px',600,'-0.01em','Also open for you',"Section titles and drawer titles."),
 ('text-strong','17px','22px',600,'-0.01em','Jonas Weber',"Senders, event names, buttons."),
@@ -100,14 +102,14 @@ SUM_CLASH=f'<p class="day-summary text-summary">Thursday\'s <button type="button
 REPLY='Hi Petra,\n\nI cannot make Thursday at 15:00. Would Wednesday 9 December, 12:30 to 13:30, work for you?\n\nBest,\nMara'
 
 # ---- ClashBoard ----
-def board(pid, days, start, end, open_i, clash, choose=True):
+def board(pid, days, start, end, open_i, clash=(), choose=True):
     """days: (short, long, sub, sub_long, isClash, [(from, to, kind, title)]). Hours as decimals; only classes, no inline style."""
     q=lambda h:round((h-start)*4); hm=lambda h:f'{int(h):02d}:{round(h%1*60):02d}'
-    o=[f'<fieldset class="board{" board-choose" if choose else ""}"><legend class="hide">Days</legend><div class="board-axis text-note" aria-hidden="true">']
+    o=[f'<fieldset class="board{" board-choose" if choose else " board-week"}"><legend class="hide">Days</legend><div class="board-axis text-note" aria-hidden="true">']
     for h in range(start,end+1,2):
         o.append(f'<span class="at-{q(h)}{" plain" if h in clash else ""}">{h}</span>')
     for h in clash: o.append(f'<span class="at-{q(h)} over">{int(h)}</span>')
-    o.append('</div><div class="board-lines" aria-hidden="true">'+''.join(f'<i class="at-{q(h)}"></i>' for h in range(start,end+1,2))+f'</div><div class="board-band" aria-hidden="true"><i class="at-{q(clash[0])} to-{q(clash[1])}"></i></div>')
+    o.append('</div><div class="board-lines" aria-hidden="true">'+''.join(f'<i class="at-{q(h)}"></i>' for h in range(start,end+1,2))+'</div>'+(f'<div class="board-band" aria-hidden="true"><i class="at-{q(clash[0])} to-{q(clash[1])}"></i></div>' if clash else ''))
     for i,(sh,lg,sub,subl,isc,bl) in enumerate(days):
         rid=f'{pid}-{i}'
         o.append(f'<div class="day{" day-clash" if isc else ""}"><input class="pick-{i}" type="radio" name="{pid}" id="{rid}"{" checked" if i==open_i else ""}><label for="{rid}"><span class="text-strong"><span class="short">{sh}</span><span class="long">{lg}</span></span><span class="text-label{" over" if isc else ""}"><span class="short">{sub}</span><span class="long">{subl}</span></span></label><label class="day-hours-label" for="{rid}"><span class="day-hours">')
@@ -123,23 +125,104 @@ def clash(pid,open_i=2):
     return f'''<div class="clash">{board(pid,days,8,18,open_i,(15,16))}
 <div class="panel panel-0">{draft(PK,TUE_R)}</div><div class="panel panel-1">{draft(PK,REPLY)}</div>
 <div class="panel panel-2"><p class="text-body">{KG} takes 1 hour out of intensive training. Tuesday and Wednesday have a free hour.</p><label class="btn btn-main btn-wide text-strong" for="{pid}-0">See Tue 10:30</label><a class="btn btn-quiet text-strong" href="#">Accept anyway in Outlook</a></div></div>'''
-def week(pid):
-    days=[('Mon','Mon 7 Dec','7','Today',False,[AM,(18,18.5,'meeting','Team call')]),('Tue','Tue 8 Dec','8','Training twice',False,[AM,INT]),
-      ('Wed','Wed 9 Dec','9','Nordlauf call',False,[AM,(11,12,'meeting','Nordlauf call'),(15,17,'recovery','Recovery')]),
-      ('Thu','Thu 10 Dec','10','1 hour overlap',True,[AM,INT,(15,16,'clash',KG)]),
-      ('Fri','Fri 11 Dec','11','One meeting',False,[AM,(13,14,'meeting','Athlete reps')])]
-    return board(pid,days,8,19,3,(15,16),choose=False)
+dm=lambda d:f'{d.day} {d:%b}'
+hm=lambda h:f'{int(h):02d}:{round(h%1*60):02d}'
+def arrows(): return f'<span class="period-move"><button type="button" class="move" data-move="-1" aria-label="Earlier">{ico("open","icon-back")}</button><button type="button" class="move" data-move="1" aria-label="Later">{ico("open")}</button></span>'
+def period(title,sentence): return f'<header class="period"><h1 class="text-large">{title}</h1>{arrows()}</header><p class="day-summary text-summary">{sentence}</p>'
+def week(n,mon):
+    """One week, Monday to Sunday, with the list of the open day below."""
+    ds=[mon+Y.td(i) for i in range(7)]; ev=[Y.events(d) for d in ds]
+    clash_i=next((i for i,e in enumerate(ev) if any(x[2]=='clash' for x in e)),None)
+    open_i=clash_i if clash_i is not None else Y.TODAY.weekday() if mon==Y.monday(Y.TODAY) else 0
+    def sub(i):
+        if i==clash_i: return '1 hour overlap'
+        if ds[i]==Y.TODAY: return 'Today'
+        if Y.camp(ds[i]): return 'Camp'
+        other=[x[3] for x in ev[i] if x[2]=='meeting']
+        return other[0] if other else 'Training' if ev[i] else 'Nothing planned'
+    cols=[(f'{d:%a}',f'{d:%a} {dm(d)}',str(d.day),sub(i),i==clash_i,ev[i]) for i,d in enumerate(ds)]
+    end=max([19]+[int(-(-x[1]//1)) for e in ev for x in e])
+    pid=f'w{n}-{mon:%m%d}'
+    allday=f'<p class="allday text-label">{ico("place")}<span><b>{Y.CAMP[2]}</b>, {Y.CAMP[3]}</span></p>' if any(map(Y.camp,ds)) else ''
+    def row(x):
+        f,t,k,title=x; w=f'{hm(f)}–{hm(t)}'
+        if k=='clash': return agenda(w,k,title,'<span class="text-label over">Overlaps with training</span>',target=f'cal{n}-clash')
+        if title=='Nordlauf call': return agenda(w,k,title,'<span class="text-label soft">Brief ready</span>',target=f'cal{n}-brief')
+        return agenda(w,k,title)
+    lists=''.join(f'<section class="section day-list list-{i}"><h2 class="text-heading section-head">{d:%A} {d.day} {d:%B}</h2>'+(f'<ul class="rows">{agenda("All day","place",Y.CAMP[2],f'<span class="text-label soft">{Y.CAMP[3]}</span>') if Y.camp(d) else ""}{"".join(map(row,ev[i]))}</ul>' if ev[i] or Y.camp(d) else '<p class="text-body soft">Nothing planned.</p>')+'</section>' for i,d in enumerate(ds))
+    title=f'{ds[0].day}–{dm(ds[6])}' if ds[0].month==ds[6].month else f'{dm(ds[0])} – {dm(ds[6])}'
+    if clash_i is not None: sen=f'<button type="button" class="fact fact-clash" popovertarget="cal{n}-clash">{ico("clash")}One overlap</button>, on {ds[clash_i]:%A}.'
+    elif allday: sen=f'<span class="fact">{ico("place")}Training camp</span> in {Y.CAMP[3]}, all week.'
+    else: sen='<span class="fact">No overlaps</span> this week.'
+    return f'<section class="cal-page" data-key="{mon}">{period(title,sen)}<div class="week">{allday}{board(pid,cols,8,end,open_i,(15,16) if clash_i is not None else (),choose=False)}{lists}</div></section>'
+def mark(d):
+    c=['today'] if d==Y.TODAY else ['past'] if d<Y.TODAY else []
+    if Y.camp(d): c+=['span']+(['span-from'] if d==Y.CAMP[0] else [])+(['span-to'] if d==Y.CAMP[1] else [])
+    if d in Y.ONE and Y.ONE[d][2]=='clash': c+=['over-day']
+    if d==Y.RACE[0]: c+=['span','span-from','span-to']
+    return c
+def month(n,first):
+    """One month. A day shows the most important thing on it; training is left out. A day opens its week."""
+    cells=[]
+    for d in Y.days_of(first):
+        k='clash' if 'over-day' in mark(d) else 'competition' if d==Y.RACE[0] else 'place' if d==Y.CAMP[0] else 'meeting' if not Y.camp(d) and any(x[2]=='meeting' for x in Y.events(d)) else None
+        what={'clash':', overlap','competition':', competition','place':', training camp starts','meeting':', meeting'}.get(k,'')
+        cells.append(f'<button class="{" ".join(["cell"]+mark(d)+([f"col-{d.weekday()+1}"] if d.day==1 else []))}" data-day="{d}" aria-label="{d.day} {d:%B}{what}"><b>{d.day}</b>{ico(k) if k else ""}</button>')
+    rows=[(d,x) for d in Y.days_of(first) if d>=Y.TODAY and d in Y.ONE for x in [Y.ONE[d]]]
+    li=''.join(agenda(f'{d:%a} {d.day}',x[2],x[3],'<span class="text-label over">Overlaps with training</span>' if x[2]=='clash' else f'<span class="text-label soft">{hm(x[0])}–{hm(x[1])}</span>') for d,x in rows)
+    if Y.CAMP[0].month==first.month and Y.CAMP[0].year==first.year: li=agenda('11–17 Jan','place',Y.CAMP[2],f'<span class="text-label soft">{Y.CAMP[3]}</span>')+agenda('Sat 23','competition',Y.RACE[1],f'<span class="text-label soft">{Y.RACE[2]}</span>')
+    over=[d for d,x in rows if x[2]=='clash']
+    sen=f'<button type="button" class="fact fact-clash" popovertarget="cal{n}-clash">{ico("clash")}One overlap</button>, on {over[0]:%A} {over[0].day}.' if over else f'<span class="fact">{ico("place")}Training camp</span> from the 11th, <span class="fact">{ico("competition")}race</span> on the 23rd.' if li else 'Only <span class="fact">training</span> so far.'
+    return f'<section class="cal-page" data-key="{Y.key(first)}">{period(f"{first:%B}"+("" if first.year==Y.TODAY.year else f" {first.year}"),sen)}<div class="month"><div class="month-names text-note" aria-hidden="true">{"".join(f"<span>{x}</span>" for x in "MTWTFSS")}</div><div class="month-days text-label">{"".join(cells)}</div></div>'+(f'<section class="section"><h2 class="text-heading section-head">This month</h2><ul class="rows">{li}</ul></section>' if li else '')+'</section>'
+def year(n):
+    """Twelve months from this one, two side by side. Only camps, competitions and overlaps are marked. A month opens."""
+    def mini(first): return f'<button type="button" class="mini" data-month="{Y.key(first)}"><span class="text-strong">{first:%B}{"" if first.year==Y.TODAY.year or first.month>1 else f" {first.year}"}</span><span class="mini-days text-note" aria-hidden="true">'+''.join(f'<span class="{" ".join(mark(d)+([f"col-{d.weekday()+1}"] if d.day==1 else []))}">{d.day}</span>'.replace(' class=""','') for d in Y.days_of(first))+'</span></button>'
+    return f'<section class="cal-page" data-key="year"><header class="period"><h1 class="text-large">12 months</h1></header><p class="day-summary text-summary"><span class="fact">{ico("competition")}One race</span> and <span class="fact">{ico("place")}one camp</span> in January, <button type="button" class="fact fact-clash" popovertarget="cal{n}-clash">{ico("clash")}one overlap</button> this week.</p><div class="year">{"".join(map(mini,Y.months()))}</div></section>'
+def segments(n): return f'<fieldset class="segments text-label"><legend class="hide">View</legend>'+''.join(f'<span><input type="radio" class="view-{i}" name="view{n}" id="view{n}-{i}"{" checked" if i==0 else ""}><label for="view{n}-{i}">{t}</label></span>' for i,t in enumerate(('Week','Month','Year')))+'</fieldset>'
+WEEKS=[Y.monday(Y.TODAY)+Y.td(7*i) for i in range(6)]
+# In the example the pages are all there and this script shows one. In the app each is a link to its own address.
+CAL_JS='''<script>for(const root of document.querySelectorAll('.cal')){const views=[...root.querySelectorAll('.cal-view')],at=[0,0,0];
+const show=(v,i)=>{const p=[...views[v].children];if(i<0||i>=p.length)return;at[v]=i;p.forEach((e,k)=>e.hidden=k!==i);const m=p[i].querySelectorAll('.move');if(m.length){m[0].disabled=i===0;m[1].disabled=i===p.length-1}};
+const open=(v,key)=>{const i=[...views[v].children].findIndex(e=>e.dataset.key===key);if(i<0)return false;show(v,i);root.querySelector('.view-'+v).checked=true;return true};
+[0,1,2].forEach(v=>show(v,0));
+root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=views.findIndex(x=>x.contains(b));
+if(b.dataset.move)show(v,at[v]+Number(b.dataset.move));
+if(b.dataset.month)open(1,b.dataset.month);
+if(b.dataset.day){const t=new Date(b.dataset.day+'T12:00Z'),d=(t.getUTCDay()+6)%7;t.setUTCDate(t.getUTCDate()-d);if(open(0,t.toISOString().slice(0,10)))views[0].children[at[0]].querySelector('.pick-'+d).checked=true}})}</script>'''
+def sprite(html):
+    """Each icon once, then <use>: the calendar repeats them hundreds of times."""
+    used=[k for k in ICONS if ICONS[k] in html]
+    for k in used: html=html.replace(f'>{ICONS[k]}</svg>',f'><use href="#i-{k}"/></svg>')
+    return '<svg width="0" height="0" class="hide" aria-hidden="true">'+''.join(f'<symbol id="i-{k}" viewBox="0 0 24 24">{ICONS[k]}</symbol>' for k in used)+'</svg>'+html
 
 JONAS='Hi Mara,\n\nshort reminder: the studio needs a yes or no on the January shooting day. The deadline is 2026-12-09, after that the slot is gone. The fee stays as in the current contract.\n\nBest,\nJonas'
 LENA='Dear Mara,\n\nwould you be available for a 20 minute phone interview about the indoor season? We publish in the second week of January, so any day before Christmas works for us.\n\nKind regards,\nLena Vogt'
 PETRA='Hi Mara,\n\nhere is the invitation to the squad meeting. Please confirm briefly.\n\nBest,\nPetra Hahn'
 clash_drawer=lambda did,static=False,open_i=2:drawer(did,KG,'Petra Hahn, online',clash(did+'-b',open_i)+original(PETRA),static)
+def left(d): n=(d-Y.TODAY).days; return 'Today' if n==0 else 'Tomorrow' if n==1 else f'{n} days'
+def countdown(main,rest,pre='',add=True):
+    """main and rest: (kind, title, date, place). One large, the others one line each. Tapping one edits it."""
+    t=lambda x:f' popovertarget="{pre}-{x}"' if pre else ''
+    k,title,d,place=main; n=(d-Y.TODAY).days
+    big=f'<button type="button" class="count-main"{t("edit")}><span class="count-number"><span class="text-count">{n}</span><span class="text-heading">days to</span></span><span class="count-what">{ico(k)}<span class="row-main"><span class="text-strong">{title}</span><span class="text-label soft">{d:%a} {dm(d)}, {place}</span></span>{ico("open","icon-open")}</span></button>'
+    rows=''.join(agenda(left(x[2]),x[0],x[1],f'<span class="text-label soft">{x[2]:%a} {dm(x[2])}{", "+x[3] if x[3] else ""}</span>',target=f'{pre}-edit2' if pre else '') for x in rest)
+    plus=f'<button type="button" class="head-action text-strong"{t("add")}>Add</button>' if add else ''
+    return f'<div class="count"><header class="count-head"><h2 class="text-heading">Countdown</h2>{plus}</header>{big}{f'<ul class="rows">{rows}</ul>' if rows else ""}</div>'
+def field(fid,label,kind='text',value=''): return f'<p class="field"><label class="text-label soft" for="{fid}">{label}</label><input class="text-body" id="{fid}" type="{kind}"{f' value="{value}"' if value else ""}></p>'
+def count_form(fid,title='',d='',main=False,new=True):
+    sw=f'<label class="switch-row text-body" for="{fid}-m">Show large<input type="checkbox" role="switch" id="{fid}-m"{" checked" if main else ""}></label>'
+    end='' if new else '<button type="button" class="btn btn-quiet text-strong">Remove countdown</button>'
+    return f'<div class="stack">{field(fid+"-t","What","text",title)}{field(fid+"-d","Date","date",str(d))}{sw}<button type="button" class="btn btn-main btn-wide text-strong">{"Add countdown" if new else "Save"}</button>{end}</div>'
+RACE=('competition',Y.RACE[1],Y.RACE[0],Y.RACE[2]); CAMP=('place',Y.CAMP[2],Y.CAMP[0],Y.CAMP[3]); DINNER=('meeting','Family dinner',Y.date(2026,12,13),'')
+pick=lambda x:f'<li><button type="button" class="row">{ico(x[0])}<span class="row-main"><span class="text-strong">{x[1]}</span><span class="text-label soft">{x[2]:%a} {dm(x[2])}</span></span><span class="row-side text-strong">Add</span></button></li>'
+count_add=lambda did,static=False:drawer(did,'New countdown','From your calendar, or your own',f'<ul class="rows">{pick(DINNER)}{pick(("meeting","Anti-doping class",Y.date(2026,12,15),""))}</ul><h3 class="text-heading count-own">Your own</h3>{count_form(did)}',static)
+count_drawers=lambda p:count_add(p+'-add')+drawer(p+'-edit',RACE[1],'47 days',count_form(p+'-e1',RACE[1],RACE[2],True,False))+drawer(p+'-edit2',CAMP[1],'35 days',count_form(p+'-e2',CAMP[1],CAMP[2],False,False))
 today=lambda n:f'''<div class="screen"><header class="page-head"><h1 class="text-large">Today</h1><span class="text-label soft">Mon 7 Dec</span></header>{SUM_CLASH.replace('<button type="button"',f'<button type="button" popovertarget="t{n}-clash"')}
 <div style="margin-top:var(--space-24)">{peek(f"t{n}-clash")}</div>
 <section class="section"><h2 class="text-heading section-head">Also open for you</h2><ul class="rows">
 {decision("Jonas Weber, Nordlauf","Yes or no on the January shooting day","By Wed",f"t{n}-jonas")}{decision("Lena Vogt, Sportblatt","20 minute phone interview","Before 24 Dec",f"t{n}-lena")}</ul></section>
-<section class="section"><h2 class="text-heading section-head">Your day</h2>{MON}</section></div>{NAV}
-{clash_drawer(f"t{n}-clash")}
+<section class="section"><h2 class="text-heading section-head">Your day</h2>{MON}</section><section class="section">{countdown(RACE,[CAMP],f"t{n}-count")}</section></div>{NAV}
+{count_drawers(f"t{n}-count")}{clash_drawer(f"t{n}-clash")}
 {drawer(f"t{n}-jonas","Jonas Weber, Nordlauf","Answer by Wed 9 Dec",'<div class="stack"><p class="text-body">The studio needs a yes or no on the January shooting day. The fee stays as in the current contract.</p>'+draft("Jonas Weber","Hi Jonas,\n\nthank you for the reminder. I will give you a clear answer by Wednesday.\n\nMara","Gmail")+original(JONAS)+'</div>')}
 {drawer(f"t{n}-lena","Lena Vogt, Sportblatt","Any day before Christmas",'<div class="stack"><p class="text-body">Asks for a 20 minute phone interview about the indoor season.</p>'+draft("Lena Vogt","Dear Lena,\n\nthank you for asking. A phone call works for me. I will send you a time this week.\n\nMara","Gmail")+original(LENA)+'</div>')}'''
 def point(t,src,q,o=False): return f'<li><details class="point"{" open" if o else ""}><summary><span class="text-body">{t}</span><span class="point-source text-label">{ico("mail")}{src}</span></summary><blockquote class="text-body">{q}</blockquote></details></li>'
@@ -159,15 +242,8 @@ BEFORE=[('Two store appearances in 2027 instead of three.','Jonas Weber, Thu 12 
  ('You asked to see the photos before they go out.','You, Fri 13 Nov','Please put in writing that I see the photos before they go out.')]
 WHO=[('Jonas Weber, Head of Athlete Partnerships at Nordlauf.','Jonas Weber, Thu 12 Nov','Head of Athlete Partnerships, Nordlauf')]
 brief=lambda did,static=False,own=False:drawer(did,'Nordlauf call','Wed 9 Dec, 11:00–12:00',goal(did+'-goal',GOAL,own,None if own else GOAL_SRC)+points('Still open',OPEN)+points('Last time',BEFORE)+points('Who',WHO),static)
-def week_lists(n):
-    am=agenda("08:00–10:00","training","Morning training"); it=agenda("14:00–16:30","training","Intensive training")
-    L=[("Mon 7 December",am+agenda("18:00–18:30","meeting","Team call",'<span class="text-label soft">Online</span>')),("Tue 8 December",am+it),
-       ("Wed 9 December",am+agenda("11:00–12:00","meeting","Nordlauf call",'<span class="text-label soft">Brief ready</span>',target=f"cal{n}-brief")+agenda("15:00–17:00","recovery","Recovery")),
-       ("Thu 10 December",am+it+agenda("15:00–16:00","clash",KG,'<span class="text-label over">Overlaps with training</span>',target=f"cal{n}-clash")),
-       ("Fri 11 December",am+agenda("13:00–14:00","meeting","Athlete reps",'<span class="text-label soft">Online</span>'))]
-    return ''.join(f'<section class="section day-list list-{i}"><h2 class="text-heading section-head">{t}</h2><ul class="rows">{rows}</ul></section>' for i,(t,rows) in enumerate(L))
-calendar=lambda n:f'''<div class="screen"><header class="page-head"><h1 class="text-large">Calendar</h1></header><p class="day-summary text-summary"><button type="button" class="fact fact-clash" popovertarget="cal{n}-clash">{ico("clash")}One overlap</button> this week, on Thursday.</p><div class="week" style="margin-top:var(--space-8)">{week(f"week{n}")}{week_lists(n)}</div></div>{NAV.replace(' aria-current="page"','').replace('<a href="#">'+ico("calendar"),'<a href="#" aria-current="page">'+ico("calendar"))}
-{clash_drawer(f"cal{n}-clash")}{brief(f"cal{n}-brief")}'''
+calendar=lambda n:f'''<div class="cal"><div class="screen">{segments(n)}<div class="cal-view">{"".join(week(n,m) for m in WEEKS)}</div><div class="cal-view">{"".join(month(n,m) for m in Y.months())}</div><div class="cal-view">{year(n)}</div></div>{NAV.replace(' aria-current="page"','').replace('<a href="#">'+ico("calendar"),'<a href="#" aria-current="page">'+ico("calendar"))}
+{clash_drawer(f"cal{n}-clash")}{brief(f"cal{n}-brief")}</div>'''
 
 FONT=''
 comps={}
@@ -176,9 +252,9 @@ def comp(name,group,height,subtitle,body,readme,extra='',style=''):
     html=f'<!-- @dsCard group="{group}" height={height} subtitle="{subtitle}"{extra} -->\n<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">{FONT}<style>html,body{{margin:0;background:var(--ground)}}.phone{{max-width:390px}}{style}</style></head><body>{body}</body></html>'
     w(f'components/{name}/preview.html',html); w(f'components/{name}/README.md',readme)
 
-comp('TodayScreen','Screens',960,SUB['TodayScreen'],f'<div class="pair"><div data-theme="light">{today(1)}</div><div data-theme="dark">{today(2)}</div></div>',DOCS['TodayScreen'],' width=820 page',style='.pair{display:grid;grid-template-columns:390px 390px;gap:40px}.pair>div{background:var(--ground)}.pair .drawer{width:390px;margin:0;left:0;right:auto}.pair>div+div .drawer{left:430px}')
+comp('TodayScreen','Screens',1200,SUB['TodayScreen'],f'<div class="pair"><div data-theme="light">{today(1)}</div><div data-theme="dark">{today(2)}</div></div>',DOCS['TodayScreen'],' width=820 page',style='.pair{display:grid;grid-template-columns:390px 390px;gap:40px}.pair>div{background:var(--ground)}.pair .drawer{width:390px;margin:0;left:0;right:auto}.pair>div+div .drawer{left:430px}')
 
-comp('CalendarScreen','Screens',980,SUB['CalendarScreen'],f'<div class="pair"><div data-theme="light">{calendar(1)}</div><div data-theme="dark">{calendar(2)}</div></div>',DOCS['CalendarScreen'],' width=820 page',style='.pair{display:grid;grid-template-columns:390px 390px;gap:40px}.pair>div{background:var(--ground)}.pair .drawer{width:390px;margin:0;left:0;right:auto}.pair>div+div .drawer{left:430px}')
+comp('CalendarScreen','Screens',1120,SUB['CalendarScreen'],f'{sprite(f'<div class="pair"><div data-theme="light">{calendar(1)}</div><div data-theme="dark">{calendar(2)}</div></div>')}{CAL_JS}',DOCS['CalendarScreen'],' width=820 page',style='.pair{display:grid;grid-template-columns:390px 390px;gap:40px}.pair>div{background:var(--ground)}.pair .drawer{width:390px;margin:0;left:0;right:auto}.pair>div+div .drawer{left:430px}')
 
 comp('Summary','Core',430,SUB['Summary'],f'''<div class="screen stack phone" style="gap:var(--space-40)">{SUM_CLASH}
 <p class="day-summary text-summary"><button type="button" class="fact">{ico("mail")}Nordlauf</button> needs a yes or no by <span class="fact">Wednesday</span>. One more can wait.</p>
@@ -206,6 +282,10 @@ comp('Brief','Core',1180,SUB['Brief'],'<div class="backdrop-demo"><div class="ph
 comp('Goal','Content',760,SUB['Goal'],f'<div class="screen stack phone" style="gap:var(--space-40)">{goal("g1",GOAL,False,GOAL_SRC)}{goal("g2","Agree on photo approval and leave the 2028 contract for January.",True)}{goal("g3","Agree on photo approval first.",True,None,True)}</div>',DOCS['Goal'])
 
 comp('BriefPoint','Content',300,SUB['BriefPoint'],f'<div class="screen phone"><ul class="rows">{point(*OPEN[0],True)}{point(*OPEN[1])}</ul></div>',DOCS['BriefPoint'])
+
+comp('Countdown','Core',330,SUB['Countdown'],f'<div class="screen phone">{countdown(RACE,[CAMP,DINNER])}</div>',DOCS['Countdown'])
+
+comp('CountdownForm','Content',720,SUB['CountdownForm'],'<div class="backdrop-demo"><div class="phone">'+count_add('demo-count',True)+'</div></div>',DOCS['CountdownForm'],style='.backdrop-demo{background:#00000066;padding-top:40px}')
 
 comp('Status','Basics',190,SUB['Status'],f'''<div class="screen stack" style="gap:var(--space-12)">{status("waiting","Not answered yet")}{status("accepted","Accepted in Outlook, Mon 7 Dec 11:52")}{status("maybe","Answered &quot;maybe&quot; in Outlook, Mon 7 Dec 11:52")}{status("declined","Declined in Outlook, Mon 7 Dec 11:52")}{status("replied","Replied in Gmail, Mon 7 Dec 11:52")}{status("closed","Dismissed")}</div>''',DOCS['Status'])
 
@@ -236,7 +316,7 @@ for k,v in ICONS.items():
     (ROOT/'icons').mkdir(exist_ok=True); (ROOT/'icons'/f'{k}.svg').write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{v}</svg>\n')
 
 w('README.md',README)
-w('design-system.json',json.dumps({'v':3,'layout':'files','createdOnFiles':{'v':1,'at':'2026-12-07T11:00:00Z'},'title':'Athlete Agent Design System','namespace':'AthleteAgent','libraries':[],'sections':{},'groups':[],'assetGroups':{},'blobs':{},'docs':{'readme':'project/README.md','sections':[]},'lastChange':{'by':'Claude','at':datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),'via':'Claude Code','note':'Black, white and grey in the iOS manner; Summary sentences for more cases; three levels with a drawer; accent only for overlaps'}},ensure_ascii=False,indent=1))
+w('design-system.json',json.dumps({'v':3,'layout':'files','createdOnFiles':{'v':1,'at':'2026-12-07T11:00:00Z'},'title':'Athlete Agent Design System','namespace':'AthleteAgent','libraries':[],'sections':{},'groups':[],'assetGroups':{},'blobs':{},'docs':{'readme':'project/README.md','sections':[]},'lastChange':{'by':'Claude','at':datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),'via':'Claude Code','note':'Black, white and grey in the iOS manner; Icons balanced to the same visual size; three levels with a drawer; accent only for overlaps'}},ensure_ascii=False,indent=1))
 
 # Local check page
 bundle=(P/'components/bundle.css').read_text()

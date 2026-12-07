@@ -4,15 +4,28 @@ DOCS={
 
 **Three levels**
 1. One sentence. Reading only this is enough to know what matters today.
-2. The overlap and the other decisions. One line per matter, enough to decide whether to open it. Her day follows when she scrolls.
+2. The overlap and the other decisions. One line per matter, enough to decide whether to open it. Her day and the countdown follow when she scrolls.
 3. The drawer: compare times, reply, original email.
 
 What the sentence already says is not repeated in the list. Without an overlap there is no drawing, and the list follows the sentence. Emails for the manager and emails that need nothing are not on this screen.''',
-'CalendarScreen':'''Calendar example: five days from today, with the day that has an overlap open.
+'CalendarScreen':'''The whole year in three steps: Week, Month and Year. Tap the control at the top, or tap a month in the year and then a day in the month.
 
-One sentence under the title gives the result: "One overlap this week, on Thursday." or "No overlaps this week." The list below shows the open day and changes with it. All five lists are in the page, so this needs no script. Open Wednesday to reach the meeting brief.
+**Week**: Monday to Sunday. The day with an overlap is open, otherwise today, otherwise Monday. The list below follows the open day. An event that lasts all day or longer is a bar above the hours.
 
-Without an overlap, today is open.''',
+**Month**: each day shows one icon, the most important thing on it: overlap, competition, camp, then meeting. A day opens its week with that day open.
+
+**Year**: twelve months from this one, two side by side. It marks only what shapes a season: camps and competitions as black bars, overlaps as solid orange circles. Today is an open circle, as in her day. A month opens.
+
+**Training is left out of Month and Year.** It is there on most days, so it would hide everything else. The week shows it.
+
+**Moving**
+- The arrows go one week or one month back or forward. At the end of the known calendar an arrow is grey.
+- In the app each week, month and year has its own address, so the arrows, days and months are links and the back gesture works. The small script in this example only stands in for that.
+- The example has six weeks. In the app every week opens.
+
+**The sentence** says what matters in the period: "One overlap, on Thursday.", "Training camp from 11 to 17 January.", "Only training so far.", "No overlaps this week."
+
+Where the connected calendars were not read that far ahead, say so under the last known month. Do not show empty months as free.''',
 'Summary':'''The day in one sentence, at the top of the home screen. This is what people remember about the product.
 
 **Writing it**
@@ -67,7 +80,9 @@ Fill fixed sentences with data instead of letting a model write freely. Every wo
 - Use Training when the kind of training is not known.
 - Text always stands beside an icon. The exception is a closed day in the board, where opening the day shows the text.
 
-**Drawing a new one**: 24 grid, content about 20 by 20, round corners. Choose one part to be light, and keep the icon readable from the strong part alone. A small mark inside a strong shape is cut out, never light.
+**Same visual size**: the box is 24 for all, the drawing is not. Thin figures are about 22 high, the disc, triangle and shield about 18, wide shapes about 20. Compare a new icon in a list beside Training and Overlap, at 20px, before adding it. The sizes are in `FIT` in `design/icons.py`.
+
+**Drawing a new one**: 24 grid, round corners. Choose one part to be light, and keep the icon readable from the strong part alone. A small mark inside a strong shape is cut out, never light.
 
 **Source**: Training, Strength and Recovery are Apple's SF Symbols `figure.run`, `figure.strengthtraining.traditional` and `figure.cooldown`, licensed for mock-ups and apps on Apple's platforms. The rest is based on Tabler Icons 3.19.0 (MIT); keep `icons/LICENSE` with the files.''',
 'ClashBoard':'''The overlap as a large calendar: the meeting lies on top of training, and the free times are right beside it. It sits in a drawer, opened from ClashPeek or from the sentence.
@@ -94,7 +109,7 @@ Fill fixed sentences with data instead of letting a model write freely. Every wo
 - Positions are classes: `at-N` and `to-N`, where N counts quarter hours from the top. No inline styles, so it fits the site's security settings. Drawn by `board()` in `design/build.py`.
 - Two boards on one page need different radio `name` and `id` values.
 
-The calendar page uses the same board with five days and without `.board-choose`. Its open day is narrower and shows text only; the icons are in the list below. See CalendarScreen.''',
+The calendar page uses the same board with seven days and `.board-week` instead of `.board-choose`. Its open day is narrower and shows text only; the icons are in the list below. See CalendarScreen.''',
 'ClashPeek':'''The overlap on the home screen: the hours around it, cut out of the board. It opens the full ClashBoard.
 
 - Time runs from top to bottom, as in the board, so the drawing looks familiar when the drawer opens.
@@ -166,6 +181,23 @@ Health stays out of briefs for sponsors and press, and nothing says that somethi
 - A point without a source is not shown.
 - The source is a name and a date, and "You" for her own emails. Quote the sentence as written, without translating or rewording.
 - The whole row opens, not only the source line.''',
+'Countdown':'''How many days are left until a race, a camp or anything else she chooses. It stands on the home screen under her day, so she scrolls to it.
+
+- One countdown is large, the others are one line each, sorted by date.
+- The large one is the one she marked with "Show large". If she marked none, it is the next competition, then the next camp.
+- Count calendar days in her time zone: "47 days", "Tomorrow", "Today". The large one says "Today" in place of the number. The day after, it is gone.
+- Four at most on the home screen.
+- It is never `accent`, even on the last day. A countdown is not a warning.
+- No encouragement and no advice about training.
+- Tapping one opens it to change or remove. "Add" opens CountdownForm.
+- With none yet: the title, "Add", and one line, "Count the days to a race or a camp."''',
+'CountdownForm':'''A drawer to add a countdown: from her calendar with one tap, or her own with a name and a date.
+
+- "From your calendar" lists competitions and camps first, then other single events, four at most. Repeating events, training, and what already has a countdown are left out.
+- A countdown from the calendar follows its event: when the date moves, the number changes. If the event is cancelled, the countdown goes too.
+- Her own countdown is kept here only. It does not create a calendar event.
+- The same form changes an existing one, with "Save" and "Remove countdown". For one from the calendar, name and date are fixed.
+- A date in the past cannot be saved: "Choose a day from today on."''',
 'Status':'''The answer as read from her own accounts, not what she tapped here.
 
 Use the text from `statusOf()` in `g1/lib/status.mjs`. `waiting`, `accepted`, `declined`, `replied` and `closed` have classes of the same name; `tentative` uses `.status-maybe`.
@@ -187,7 +219,7 @@ Shapes tell them apart, not red and green. Open means unanswered, filled means a
 
 The current page has `aria-current="page"` and turns `ink`; the others are `ink-soft`. When Telegram opens a comparison, an email or a brief directly, leave the bar out and offer "Back to chat".''',
 }
-SUB={'TodayScreen':'Home, tap to open drawers','CalendarScreen':'Five days side by side','Summary':'The day in one sentence','DayLine':'A day without overlaps','Icon':'Icons instead of colours','ClashBoard':'The overlap, tap a day','ClashPeek':'The overlap on the home screen','Drawer':'Details only when opened','DecisionItem':'One matter to decide','ReplyDraft':'Copy, then reply in the original app','AgendaRow':'One line in the calendar','BriefPoint':'One point with its source','Brief':'Before a meeting','Goal':'Suggested, hers, being written','Status':'Has she answered?','Button':'Main, normal, quiet','Notice':'Things to know now','NavBar':'Bottom navigation'}
+SUB={'TodayScreen':'Home, tap to open drawers','CalendarScreen':'Week, month and year','Summary':'The day in one sentence','DayLine':'A day without overlaps','Icon':'Icons instead of colours','ClashBoard':'The overlap, tap a day','ClashPeek':'The overlap on the home screen','Drawer':'Details only when opened','DecisionItem':'One matter to decide','ReplyDraft':'Copy, then reply in the original app','AgendaRow':'One line in the calendar','BriefPoint':'One point with its source','Countdown':'Days until a race or a camp','CountdownForm':'Add one from the calendar, or your own','Brief':'Before a meeting','Goal':'Suggested, hers, being written','Status':'Has she answered?','Button':'Main, normal, quiet','Notice':'Things to know now','NavBar':'Bottom navigation'}
 README='''An AI chief of staff on the phone, for one professional athlete, used in Telegram and on the web. She often looks for less than a minute before or after training, so every screen gives the conclusion first and then one action.
 
 ## Principles

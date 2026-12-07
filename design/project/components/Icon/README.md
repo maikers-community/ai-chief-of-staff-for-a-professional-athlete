@@ -16,6 +16,8 @@ One set of solid icons, most of them in two tones of the same colour.
 - Use Training when the kind of training is not known.
 - Text always stands beside an icon. The exception is a closed day in the board, where opening the day shows the text.
 
-**Drawing a new one**: 24 grid, content about 20 by 20, round corners. Choose one part to be light, and keep the icon readable from the strong part alone. A small mark inside a strong shape is cut out, never light.
+**Same visual size**: the box is 24 for all, the drawing is not. Thin figures are about 22 high, the disc, triangle and shield about 18, wide shapes about 20. Compare a new icon in a list beside Training and Overlap, at 20px, before adding it. The sizes are in `FIT` in `design/icons.py`.
+
+**Drawing a new one**: 24 grid, round corners. Choose one part to be light, and keep the icon readable from the strong part alone. A small mark inside a strong shape is cut out, never light.
 
 **Source**: Training, Strength and Recovery are Apple's SF Symbols `figure.run`, `figure.strengthtraining.traditional` and `figure.cooldown`, licensed for mock-ups and apps on Apple's platforms. The rest is based on Tabler Icons 3.19.0 (MIT); keep `icons/LICENSE` with the files.

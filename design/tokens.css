@@ -4,6 +4,7 @@
 @media(prefers-color-scheme:dark){:root:not([data-theme]){color-scheme:dark;--ground:#000000;--fill:#1c1c1e;--sheet:#1c1c1e;--sheet-fill:#2c2c2e;--line:#38383a;--edge:#8e8e93;--ink:#ffffff;--ink-soft:#a1a1a6;--accent:#ff6a45;--on-accent:#000000;}}
 [data-theme="dark"]{color-scheme:dark;--ground:#000000;--fill:#1c1c1e;--sheet:#1c1c1e;--sheet-fill:#2c2c2e;--line:#38383a;--edge:#8e8e93;--ink:#ffffff;--ink-soft:#a1a1a6;--accent:#ff6a45;--on-accent:#000000;}
 .text-large{font-family:var(--font-sans);font-size:34px;line-height:41px;font-weight:700;letter-spacing:-0.01em}
+.text-count{font-family:var(--font-sans);font-size:72px;line-height:72px;font-weight:700;letter-spacing:-0.03em}
 .text-summary{font-family:var(--font-sans);font-size:26px;line-height:34px;font-weight:600;letter-spacing:-0.015em}
 .text-heading{font-family:var(--font-sans);font-size:20px;line-height:25px;font-weight:600;letter-spacing:-0.01em}
 .text-strong{font-family:var(--font-sans);font-size:17px;line-height:22px;font-weight:600;letter-spacing:-0.01em}

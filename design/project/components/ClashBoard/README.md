@@ -22,4 +22,4 @@ The overlap as a large calendar: the meeting lies on top of training, and the fr
 - Positions are classes: `at-N` and `to-N`, where N counts quarter hours from the top. No inline styles, so it fits the site's security settings. Drawn by `board()` in `design/build.py`.
 - Two boards on one page need different radio `name` and `id` values.
 
-The calendar page uses the same board with five days and without `.board-choose`. Its open day is narrower and shows text only; the icons are in the list below. See CalendarScreen.
+The calendar page uses the same board with seven days and `.board-week` instead of `.board-choose`. Its open day is narrower and shows text only; the icons are in the list below. See CalendarScreen.
