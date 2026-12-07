@@ -4,7 +4,7 @@
 !/README.md
 !/LICENSE
 !/.github/
-!/g1/
+!/app/
 !/design/
 !/presentation/
 node_modules/
@@ -15,9 +15,9 @@ __pycache__/
 !.env.example
 *.tokens*
 *.log
-/g1/data/state.json*
-/g1/data/tokens.json*
-/g1/data/ai.json*
-/g1/data/archive/
-/g1/visual/out/
-/g1/visual/out-live/
+/app/data/state.json*
+/app/data/tokens.json*
+/app/data/ai.json*
+/app/data/archive/
+/app/visual/out/
+/app/visual/out-live/

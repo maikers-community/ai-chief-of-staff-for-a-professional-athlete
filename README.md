@@ -11,11 +11,52 @@ AI reads the language. Fixed rules run the calendar. She decides.
 
 ## Folders
 
-- [`g1/`](g1/README.md): the bot and the website, with setup, tests and limits
+- [`app/`](app/README.md): the bot and the website, with setup, tests and limits
 - `design/`: the design system
 - [`presentation/`](presentation/index.html): the slides of the 5-minute talk, in one HTML file. Download it and open it in a browser; the arrow keys change the slide
 
 All people, emails and calendars in this repository are invented. The prototype is for test accounts only.
+
+## Build the Telegram bot
+
+You need Node 22.9 or later and a Telegram account. The bot starts with invented emails, so no email account is needed.
+
+1. Download this repository and install it:
+
+   ```bash
+   cd app
+   npm install
+   cp .env.example .env
+   ```
+
+2. In Telegram, open **@BotFather**, send `/newbot`, and choose a name and a username. You get a token.
+3. Paste the token in `.env`, after `TELEGRAM_BOT_TOKEN=`. Whoever has it controls the bot, so never share or commit it.
+4. Start it:
+
+   ```bash
+   npm start
+   ```
+
+5. The terminal shows a link. Open it on your phone and press **Start**. The bot now belongs to you and ignores everyone else. Send `/brief`.
+
+Optional: with an `ANTHROPIC_API_KEY` in `.env`, Claude sorts the emails. Without it, simple keyword rules do, and they make many more mistakes.
+
+### How it works
+
+- **No bot framework.** The program calls the [Telegram Bot API](https://core.telegram.org/bots/api) directly, with `fetch`.
+- **It asks Telegram for new messages** (`getUpdates`), so the chat works from a laptop without a public address.
+- **The pages inside Telegram are a Mini App.** They need an https address in `PUBLIC_URL`. Telegram signs who opened the page, and the server checks the signature, so the owner needs no password.
+- **The bot sends no emails.** It prepares the reply, and she sends it from Gmail or Outlook.
+
+| File | What it does |
+|---|---|
+| [`app/server.mjs`](app/server.mjs) | Starts everything |
+| [`app/lib/telegram.mjs`](app/lib/telegram.mjs) | The chat: commands, cards, buttons, pairing |
+| [`app/lib/auth.mjs`](app/lib/auth.mjs) | Login, and the check of Telegram's signature |
+| [`app/lib/web.mjs`](app/lib/web.mjs) and [`screens.mjs`](app/lib/screens.mjs) | The Mini App pages |
+| [`app/lib/home.mjs`](app/lib/home.mjs) | Decides what comes first, for the chat and the pages |
+
+The Mini App, Google, Outlook and all commands are explained in [`app/README.md`](app/README.md).
 
 ## How it was built
 

@@ -173,7 +173,7 @@ Drawn by `peek()` in `design/build.py`, with the same blocks and `at-N` classes 
 3. Last time: what was said or agreed, three at most.
 4. Who: role and organisation, two at most. She usually knows the person, so it comes last.
 
-Leave out a part that has no points. The order in `g1/lib/brief.mjs` is different; only the order on screen changes, the data stays.
+Leave out a part that has no points. The order in `app/lib/brief.mjs` is different; only the order on screen changes, the data stays.
 
 **Other states**
 - Not prepared yet: the title, then one main button, "Prepare brief". While it runs, the button says "Reading the emails…".
@@ -213,7 +213,7 @@ Health stays out of briefs for sponsors and press, and nothing says that somethi
 - A date in the past cannot be saved: "Choose a day from today on."''',
 'Status':'''The answer as read from her own accounts, not what she tapped here.
 
-Use the text from `statusOf()` in `g1/lib/status.mjs`. `waiting`, `accepted`, `declined`, `replied` and `closed` have classes of the same name; `tentative` uses `.status-maybe`.
+Use the text from `statusOf()` in `app/lib/status.mjs`. `waiting`, `accepted`, `declined`, `replied` and `closed` have classes of the same name; `tentative` uses `.status-maybe`.
 
 Shapes tell them apart, not red and green. Open means unanswered, filled means answered.''',
 'Button':'''A button for an action. One `.btn-main` per screen.

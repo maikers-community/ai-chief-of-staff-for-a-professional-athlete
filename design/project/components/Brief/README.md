@@ -6,7 +6,7 @@ What she needs to know before a meeting, in a drawer opened from the calendar or
 3. Last time: what was said or agreed, three at most.
 4. Who: role and organisation, two at most. She usually knows the person, so it comes last.
 
-Leave out a part that has no points. The order in `g1/lib/brief.mjs` is different; only the order on screen changes, the data stays.
+Leave out a part that has no points. The order in `app/lib/brief.mjs` is different; only the order on screen changes, the data stays.
 
 **Other states**
 - Not prepared yet: the title, then one main button, "Prepare brief". While it runs, the button says "Reading the emails…".

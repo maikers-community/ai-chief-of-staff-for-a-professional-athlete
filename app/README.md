@@ -1,4 +1,4 @@
-# G1: AI chief of staff, Telegram and website
+# AI chief of staff, Telegram and website
 
 A first prototype. It brings federation invitations into one calendar, flags conflicts, prepares her for meetings, sorts emails, shows what the athlete has to decide, and drafts replies. She sees all this in Telegram or on a website with login, copies a reply and sends it herself in Gmail or Outlook. The app never sends emails or answers invitations; it shows whether she has answered.
 
@@ -248,7 +248,7 @@ The visual check opens every screen in Chrome (light, dark, and 320px wide), mea
 npm run visual
 ```
 
-Run it in this folder. From the folder above, use `npm --prefix g1 run visual`.
+Run it in this folder. From the folder above, use `npm --prefix app run visual`.
 
 It reports anything outside the screen, cut-off text, small tap targets, weak contrast, the accent colour without an overlap, events drawn at the wrong time, script errors, differences from the design, and changed pictures. The result is in `visual/out/report.html`.
 
