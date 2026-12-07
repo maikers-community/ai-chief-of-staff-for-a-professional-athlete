@@ -11,7 +11,7 @@ AI reads the language. Fixed rules run the calendar. She decides.
 
 ## Folders
 
-- [`g1/`](../g1/README.md): the bot and the website, with setup, tests and limits
+- [`g1/`](g1/README.md): the bot and the website, with setup, tests and limits
 - `design/`: the design system
 
 All people, emails and calendars in this repository are invented. The prototype is for test accounts only.

@@ -1,6 +1,8 @@
 # Public repository: only what is listed here is uploaded.
 /*
 !/.gitignore
+!/README.md
+!/LICENSE
 !/.github/
 !/g1/
 !/design/
