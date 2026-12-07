@@ -243,6 +243,11 @@ async function walk() {
       await page.screenshot({ path: path.join(OUT, 'walk-go-read.png') });
       return await page.locator('[data-compose]').getAttribute('href') === 'googlegmail://' && await page.locator('[data-original]').isVisible();
     });
+    // Seen while filming: the second reply opened in the tab of the first one, and the first was sent again.
+    await step('A second reply in the same browser tab replaces the first', async () => {
+      const go = (subject) => `${base}/go#${Buffer.from(JSON.stringify({ app: 'Gmail', to: 'a@b.test', subject, web: '', body: 'x' })).toString('base64url')}`;
+      for (const subject of ['First', 'Second']) { await page.goto(go(subject), { waitUntil: 'commit' }); await page.locator(`[data-compose][href*="subject=${subject}"]`).waitFor(); }
+    });
     await step('Year, month, day, and back again', async () => {
       await page.goto(`${base}/calendar`);
       await page.getByRole('button', { name: /Change view/ }).click();

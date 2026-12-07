@@ -119,6 +119,8 @@ const APPS = {
   Gmail: { open: 'googlegmail://', compose: 'googlegmail:///co?', web: /^https:\/\/mail\.google\.com\/mail\// },
 };
 const going = document.querySelector('#go');
+// A second reply opened in the same browser tab changes only the part after the #. Without this, the first reply stays.
+if (going) addEventListener('hashchange', () => location.reload());
 if (going) try {
   const m = unpack(location.hash.slice(1)), kind = APPS[m.app], app = going.querySelector('[data-compose]'), original = going.querySelector('[data-original]');
   if (m.day) {
